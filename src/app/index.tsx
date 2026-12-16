@@ -1,75 +1,228 @@
-import { Link } from "expo-router";
+import { Href, Link } from "expo-router";
+import { Fragment, useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { C } from "@/components/ui";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SegButtons, fmt } from "@/components/ui";
+import { WellSchematic } from "@/components/well-schematic";
+import {
+  annulusSegments,
+  annulusVolumeSplit,
+  stringBottomMd,
+  stringCapacityBbl,
+} from "@/lib/well";
 import { useWell } from "@/store/well";
-import { stringBottomMd } from "@/lib/well";
+import { RADIUS, T, ThemeMode, themed, useTheme } from "@/theme";
 
-const ITEMS: { href: string; icon: string; title: string; sub: string }[] = [
+interface Item {
+  href: Href;
+  title: string;
+  sub: string;
+}
+
+const GROUPS: { title: string; items: Item[] }[] = [
   {
-    href: "/well-config",
-    icon: "🛢️",
-    title: "Well Configuration",
-    sub: "Drill string, casing & hole sections — feeds volumes everywhere",
+    title: "Well control",
+    items: [
+      {
+        href: "/killsheet",
+        title: "Kill sheet",
+        sub: "Kill mud weight, ICP and FCP, strokes, pressure schedule",
+      },
+    ],
   },
-  { href: "/killsheet", icon: "🧯", title: "Kill Sheet", sub: "Vertical & directional — KMW, ICP/FCP, strokes, schedule" },
-  { href: "/nozzles", icon: "💨", title: "Bit Nozzles / TFA", sub: "TFA, nozzle ΔP across GPMs, HSI, impact force" },
-  { href: "/mud-engineering", icon: "💧", title: "Mud Engineering Calculator", sub: "Weight up, cut, mix, OWR, barite/water/oil, WBM/OBM, slug" },
-  { href: "/jarring", icon: "🔨", title: "Jarring Weights", sub: "Up/down jarring, cock up/down hookloads" },
-  { href: "/balanced-plug", icon: "🧱", title: "Balanced Cement Plug", sub: "Open hole, cased, across shoe, liner overlap" },
-  { href: "/cement-conventional", icon: "🏗️", title: "Casing Cementation", sub: "Conventional two-plug job — volumes & displacement" },
-  { href: "/cement-stabin", icon: "📍", title: "Stab-in Cementation", sub: "Inner-string job through drill pipe" },
-  { href: "/hydraulics", icon: "📈", title: "Mud Hydraulics", sub: "System losses, pump pressure, ECD" },
+  {
+    title: "Hydraulics",
+    items: [
+      { href: "/hydraulics", title: "Mud hydraulics", sub: "System losses, pump pressure, ECD" },
+      {
+        href: "/nozzles",
+        title: "Bit nozzles and TFA",
+        sub: "TFA, nozzle pressure drop by flow rate, HSI, impact force",
+      },
+    ],
+  },
+  {
+    title: "Mud",
+    items: [
+      {
+        href: "/mud-engineering",
+        title: "Mud Engineering Calculator",
+        sub: "Weight up, cut, mix, OWR, barite, water, oil, slug",
+      },
+    ],
+  },
+  {
+    title: "Cementing",
+    items: [
+      {
+        href: "/balanced-plug",
+        title: "Balanced cement plug",
+        sub: "Open hole, cased, across shoe, liner overlap",
+      },
+      {
+        href: "/cement-conventional",
+        title: "Casing cementation",
+        sub: "Conventional two-plug job, volumes and displacement",
+      },
+      {
+        href: "/cement-stabin",
+        title: "Stab-in cementation",
+        sub: "Inner-string job through drill pipe",
+      },
+    ],
+  },
+  {
+    title: "Stuck pipe",
+    items: [
+      {
+        href: "/jarring",
+        title: "Jarring weights",
+        sub: "Up and down jarring, cock up and down hookloads",
+      },
+    ],
+  },
 ];
 
-export default function Home() {
+const MODES: { label: string; value: ThemeMode }[] = [
+  { label: "Auto", value: "auto" },
+  { label: "Day", value: "day" },
+  { label: "Night", value: "night" },
+];
+
+const useStyles = themed((c) =>
+  StyleSheet.create({
+    column: { width: "100%", maxWidth: 640, alignSelf: "center", padding: 16 },
+    tagline: { ...T.small, color: c.sub, marginBottom: 12 },
+    card: {
+      backgroundColor: c.surface,
+      borderRadius: RADIUS.card,
+      borderWidth: 1,
+      borderColor: c.line,
+      overflow: "hidden",
+      marginBottom: 16,
+    },
+    wellBody: { padding: 16, gap: 12 },
+    wellHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+    wellTitle: { ...T.title, color: c.text },
+    edit: { ...T.control, color: c.action },
+    wellMain: { flexDirection: "row", gap: 16 },
+    schematic: { width: 64 },
+    wellFacts: { flex: 1, justifyContent: "space-between" },
+    fact: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
+    factLabel: { ...T.label, color: c.sub },
+    factValue: { ...T.value, color: c.text, fontVariant: ["tabular-nums"] },
+    factUnit: { ...T.small, color: c.sub },
+    counts: { ...T.small, color: c.sub },
+    groupTitle: { ...T.label, color: c.sub, marginTop: 8, marginBottom: 6 },
+    row: {
+      minHeight: 60,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+    rowPressed: { backgroundColor: c.well },
+    rowText: { flex: 1 },
+    rowTitle: { ...T.title, fontSize: 18, color: c.text },
+    rowSub: { ...T.small, color: c.sub, marginTop: 2 },
+    chevron: { fontSize: 22, color: c.faint },
+    disclaimer: { ...T.small, color: c.sub, marginTop: 8 },
+  }),
+);
+
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function ActiveWell() {
+  const s = useStyles();
   const { well } = useWell();
-  const bit = stringBottomMd(well.string);
+  const facts = useMemo(() => {
+    const split = annulusVolumeSplit(annulusSegments(well.string, well.holes));
+    return [
+      { label: "Bit depth", value: fmt(stringBottomMd(well.string), 0), unit: "ft" },
+      { label: "String volume", value: fmt(stringCapacityBbl(well.string), 1), unit: "bbl" },
+      { label: "Annulus volume", value: fmt(split.openHoleBbl + split.casedBbl, 1), unit: "bbl" },
+    ];
+  }, [well]);
+
   return (
-    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
-      <Text style={s.tagline}>
-        Drilling field calculators — API field units (ft, in, ppg, psi, bbl, gpm)
-      </Text>
-      <Text style={s.wellSummary}>
-        Active string: {well.string.length} components to {bit.toFixed(0)} ft · {well.holes.length}{" "}
-        hole sections
-      </Text>
-      {ITEMS.map((it) => (
-        <Link key={it.href} href={it.href as any} asChild>
-          <Pressable style={s.card}>
-            <Text style={s.icon}>{it.icon}</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={s.title}>{it.title}</Text>
-              <Text style={s.sub}>{it.sub}</Text>
+    <Link href="/well-config" asChild>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Active well, edit"
+        style={({ pressed }) => [s.card, pressed && s.rowPressed]}
+      >
+        <View style={s.wellBody}>
+          <View style={s.wellHead}>
+            <Text style={s.wellTitle}>Active well</Text>
+            <Text style={s.edit}>Edit</Text>
+          </View>
+          <View style={s.wellMain}>
+            <View style={s.schematic}>
+              <WellSchematic string={well.string} holes={well.holes} height={132} />
             </View>
-            <Text style={s.chev}>›</Text>
-          </Pressable>
-        </Link>
-      ))}
-      <Text style={s.disclaimer}>
-        Field estimates only. Always verify against your operator's approved kill sheet and
-        cementing program before operational use.
-      </Text>
-    </ScrollView>
+            <View style={s.wellFacts}>
+              {facts.map((f) => (
+                <View key={f.label} style={s.fact}>
+                  <Text style={s.factLabel}>{f.label}</Text>
+                  <Text style={s.factValue}>
+                    {f.value}
+                    <Text style={s.factUnit}> {f.unit}</Text>
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+          <Text style={s.counts}>
+            {plural(well.string.length, "string component", "string components")},{" "}
+            {plural(well.holes.length, "hole section", "hole sections")}
+          </Text>
+        </View>
+      </Pressable>
+    </Link>
   );
 }
 
-const s = StyleSheet.create({
-  tagline: { color: C.sub, fontSize: 13, marginBottom: 4 },
-  wellSummary: { color: C.accent, fontSize: 12, marginBottom: 14 },
-  card: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
-    gap: 12,
-  },
-  icon: { fontSize: 24 },
-  title: { color: C.text, fontSize: 15, fontWeight: "700" },
-  sub: { color: C.sub, fontSize: 12, marginTop: 2 },
-  chev: { color: C.sub, fontSize: 24, fontWeight: "300" },
-  disclaimer: { color: "#5B6678", fontSize: 11, marginTop: 14, lineHeight: 16 },
-});
+export default function Home() {
+  const s = useStyles();
+  const insets = useSafeAreaInsets();
+  const { mode, setMode } = useTheme();
+  return (
+    <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+      <View style={s.column}>
+        <Text style={s.tagline}>API field units: ft, in, ppg, psi, bbl, gpm</Text>
+        <ActiveWell />
+        {GROUPS.map((g) => (
+          <Fragment key={g.title}>
+            <Text style={s.groupTitle}>{g.title}</Text>
+            <View style={s.card}>
+              {g.items.map((it, i) => (
+                <Link key={it.title} href={it.href} asChild>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={({ pressed }) => [s.row, i > 0 && s.rowDivider, pressed && s.rowPressed]}
+                  >
+                    <View style={s.rowText}>
+                      <Text style={s.rowTitle}>{it.title}</Text>
+                      <Text style={s.rowSub}>{it.sub}</Text>
+                    </View>
+                    <Text style={s.chevron}>›</Text>
+                  </Pressable>
+                </Link>
+              ))}
+            </View>
+          </Fragment>
+        ))}
+        <Text style={s.groupTitle}>Display</Text>
+        <SegButtons options={MODES} value={mode} onChange={setMode} />
+        <Text style={s.disclaimer}>
+          Field estimates only. Always verify against your operator's approved kill sheet and
+          cementing program before operational use.
+        </Text>
+      </View>
+    </ScrollView>
+  );
+}
