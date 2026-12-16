@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useMemo } from "react";
+import { View } from "react-native";
 import {
-  C,
-  ErrorBox,
+  DataTable,
+  Hint,
+  KeyStats,
   Note,
   NumField,
   ResultRow,
@@ -17,28 +18,33 @@ import {
 } from "@/components/ui";
 import { computeKillSheet } from "@/lib/killsheet";
 import { annulusSegments, annulusVolumeSplit, stringBottomMd, stringCapacityBbl } from "@/lib/well";
+import { useForm } from "@/store/forms";
 import { useWell } from "@/store/well";
+
+const DEFAULTS = {
+  mode: "vertical" as "vertical" | "directional",
+  volSource: "config" as "config" | "manual",
+  tvd: "10000",
+  md: "",
+  shoeTvd: "5000",
+  shoeMd: "",
+  mud: "9.6",
+  sidpp: "",
+  sicp: "",
+  pitGain: "",
+  scr: "",
+  spm: "30",
+  pumpOut: "0.119",
+  lot: "",
+  mStr: "",
+  mOh: "",
+  mCased: "",
+};
 
 export default function KillSheetScreen() {
   const { well } = useWell();
-  const [mode, setMode] = useState<"vertical" | "directional">("vertical");
-  const [volSource, setVolSource] = useState<"config" | "manual">("config");
-
-  const [tvd, setTvd] = useState("10000");
-  const [md, setMd] = useState("");
-  const [shoeTvd, setShoeTvd] = useState("5000");
-  const [shoeMd, setShoeMd] = useState("");
-  const [mud, setMud] = useState("9.6");
-  const [sidpp, setSidpp] = useState("");
-  const [sicp, setSicp] = useState("");
-  const [pitGain, setPitGain] = useState("");
-  const [scr, setScr] = useState("");
-  const [spm, setSpm] = useState("30");
-  const [pumpOut, setPumpOut] = useState("0.119");
-  const [lot, setLot] = useState("");
-  const [mStr, setMStr] = useState("");
-  const [mOh, setMOh] = useState("");
-  const [mCased, setMCased] = useState("");
+  const form = useForm("killsheet", DEFAULTS);
+  const { v, set } = form;
 
   const cfg = useMemo(() => {
     const segs = annulusSegments(well.string, well.holes);
@@ -53,19 +59,19 @@ export default function KillSheetScreen() {
     };
   }, [well]);
 
-  const directional = mode === "directional";
+  const directional = v.mode === "directional";
 
   const result = useMemo(() => {
-    const tvdN = num(tvd);
-    const mudN = num(mud);
-    const sidppN = num(sidpp);
-    const sicpN = num(sicp);
-    const scrN = num(scr);
-    const outN = num(pumpOut);
-    const shoeTvdN = num(shoeTvd);
-    const sv = volSource === "config" ? cfg.stringVol : num(mStr);
-    const ov = volSource === "config" ? cfg.ohVol : num(mOh);
-    const cv = volSource === "config" ? cfg.casedVol : num(mCased);
+    const tvdN = num(v.tvd);
+    const mudN = num(v.mud);
+    const sidppN = num(v.sidpp);
+    const sicpN = num(v.sicp);
+    const scrN = num(v.scr);
+    const outN = num(v.pumpOut);
+    const shoeTvdN = num(v.shoeTvd);
+    const sv = v.volSource === "config" ? cfg.stringVol : num(v.mStr);
+    const ov = v.volSource === "config" ? cfg.ohVol : num(v.mOh);
+    const cv = v.volSource === "config" ? cfg.casedVol : num(v.mCased);
     if (
       tvdN === undefined || mudN === undefined || sidppN === undefined || sicpN === undefined ||
       scrN === undefined || outN === undefined || shoeTvdN === undefined ||
@@ -78,17 +84,17 @@ export default function KillSheetScreen() {
       return computeKillSheet({
         directional,
         tvdFt: tvdN,
-        mdFt: directional ? num(md) : undefined,
+        mdFt: directional ? num(v.md) : undefined,
         shoeTvdFt: shoeTvdN,
-        shoeMdFt: directional ? num(shoeMd) : undefined,
+        shoeMdFt: directional ? num(v.shoeMd) : undefined,
         currentMudPpg: mudN,
         sidppPsi: sidppN,
         sicpPsi: sicpN,
-        pitGainBbl: num(pitGain),
+        pitGainBbl: num(v.pitGain),
         scrPsi: scrN,
-        scrSpm: num(spm),
+        scrSpm: num(v.spm),
         pumpOutputBblStk: outN,
-        lotEmwPpg: num(lot),
+        lotEmwPpg: num(v.lot),
         drillStringVolumeBbl: sv,
         annulusOpenHoleBbl: ov,
         annulusCasedBbl: cv,
@@ -97,17 +103,19 @@ export default function KillSheetScreen() {
     } catch {
       return undefined;
     }
-  }, [directional, tvd, md, shoeTvd, shoeMd, mud, sidpp, sicp, pitGain, scr, spm, pumpOut, lot, volSource, mStr, mOh, mCased, cfg]);
+  }, [directional, v, cfg]);
+
+  const hasTime = result?.schedule[0]?.timeMin !== undefined;
 
   return (
-    <Screen>
+    <Screen onReset={form.reset}>
       <SegButtons
         options={[
           { label: "Vertical well", value: "vertical" },
           { label: "Directional well", value: "directional" },
         ]}
-        value={mode}
-        onChange={setMode}
+        value={v.mode}
+        onChange={set("mode")}
       />
       {!directional && <Note text="Vertical well: MD = TVD, so measured depths are hidden." />}
       {directional && (
@@ -116,30 +124,30 @@ export default function KillSheetScreen() {
 
       <Section title="Well & shut-in data">
         <Row>
-          <NumField label="Hole TVD" suffix="ft" value={tvd} onChangeText={setTvd} />
-          {directional ? <NumField label="Hole MD" suffix="ft" value={md} onChangeText={setMd} /> : <View style={{ flex: 1 }} />}
+          <NumField label="Hole TVD" suffix="ft" value={v.tvd} onChangeText={set("tvd")} />
+          {directional ? <NumField label="Hole MD" suffix="ft" value={v.md} onChangeText={set("md")} /> : <View style={{ flex: 1 }} />}
         </Row>
         <Row>
-          <NumField label="Shoe TVD" suffix="ft" value={shoeTvd} onChangeText={setShoeTvd} />
-          {directional ? <NumField label="Shoe MD" suffix="ft" value={shoeMd} onChangeText={setShoeMd} /> : <View style={{ flex: 1 }} />}
+          <NumField label="Shoe TVD" suffix="ft" value={v.shoeTvd} onChangeText={set("shoeTvd")} />
+          {directional ? <NumField label="Shoe MD" suffix="ft" value={v.shoeMd} onChangeText={set("shoeMd")} /> : <View style={{ flex: 1 }} />}
         </Row>
         <Row>
-          <NumField label="Current mud" suffix="ppg" value={mud} onChangeText={setMud} />
-          <NumField label="LOT / FIT EMW" suffix="ppg" value={lot} onChangeText={setLot} />
+          <NumField label="Current mud" suffix="ppg" value={v.mud} onChangeText={set("mud")} />
+          <NumField label="LOT / FIT EMW" suffix="ppg" value={v.lot} onChangeText={set("lot")} />
         </Row>
         <Row>
-          <NumField label="SIDPP" suffix="psi" value={sidpp} onChangeText={setSidpp} />
-          <NumField label="SICP" suffix="psi" value={sicp} onChangeText={setSicp} />
+          <NumField label="SIDPP" suffix="psi" value={v.sidpp} onChangeText={set("sidpp")} />
+          <NumField label="SICP" suffix="psi" value={v.sicp} onChangeText={set("sicp")} />
         </Row>
-        <NumField label="Pit gain" suffix="bbl" value={pitGain} onChangeText={setPitGain} />
+        <NumField label="Pit gain" suffix="bbl" value={v.pitGain} onChangeText={set("pitGain")} />
       </Section>
 
       <Section title="Pump & kill rate">
         <Row>
-          <NumField label="SCR pressure" suffix="psi" value={scr} onChangeText={setScr} />
-          <NumField label="Kill rate" suffix="spm" value={spm} onChangeText={setSpm} />
+          <NumField label="SCR pressure" suffix="psi" value={v.scr} onChangeText={set("scr")} />
+          <NumField label="Kill rate" suffix="spm" value={v.spm} onChangeText={set("spm")} />
         </Row>
-        <NumField label="Pump output" suffix="bbl/stk" value={pumpOut} onChangeText={setPumpOut} />
+        <NumField label="Pump output" suffix="bbl/stk" value={v.pumpOut} onChangeText={set("pumpOut")} />
       </Section>
 
       <Section title="Volumes">
@@ -148,10 +156,10 @@ export default function KillSheetScreen() {
             { label: "From well config", value: "config" },
             { label: "Manual", value: "manual" },
           ]}
-          value={volSource}
-          onChange={setVolSource}
+          value={v.volSource}
+          onChange={set("volSource")}
         />
-        {volSource === "config" ? (
+        {v.volSource === "config" ? (
           <View>
             <ResultRow label="Drill string volume" value={fmt(cfg.stringVol, 1)} unit="bbl" />
             <ResultRow label="Annulus — open hole" value={fmt(cfg.ohVol, 1)} unit="bbl" />
@@ -160,10 +168,10 @@ export default function KillSheetScreen() {
           </View>
         ) : (
           <View>
-            <NumField label="Drill string volume" suffix="bbl" value={mStr} onChangeText={setMStr} />
+            <NumField label="Drill string volume" suffix="bbl" value={v.mStr} onChangeText={set("mStr")} />
             <Row>
-              <NumField label="Annulus open hole" suffix="bbl" value={mOh} onChangeText={setMOh} />
-              <NumField label="Annulus cased" suffix="bbl" value={mCased} onChangeText={setMCased} />
+              <NumField label="Annulus open hole" suffix="bbl" value={v.mOh} onChangeText={set("mOh")} />
+              <NumField label="Annulus cased" suffix="bbl" value={v.mCased} onChangeText={set("mCased")} />
             </Row>
           </View>
         )}
@@ -172,11 +180,15 @@ export default function KillSheetScreen() {
       {result ? (
         <>
           <Warnings items={result.warnings} />
+          <KeyStats
+            items={[
+              { label: "Kill mud weight", value: fmt(result.killMudPpg, 1), unit: "ppg" },
+              { label: "ICP", value: fmt(result.initialCirculatingPressurePsi, 0), unit: "psi" },
+              { label: "FCP", value: fmt(result.finalCirculatingPressurePsi, 0), unit: "psi" },
+            ]}
+          />
           <Results title="Kill data">
-            <ResultRow label="Kill mud weight (rounded up)" value={fmt(result.killMudPpg, 1)} unit="ppg" strong />
             <ResultRow label="Kill mud weight (exact)" value={fmt(result.killMudExactPpg, 2)} unit="ppg" />
-            <ResultRow label="ICP — initial circulating" value={fmt(result.initialCirculatingPressurePsi, 0)} unit="psi" strong />
-            <ResultRow label="FCP — final circulating" value={fmt(result.finalCirculatingPressurePsi, 0)} unit="psi" strong />
             {result.maaspInitialPsi !== undefined && (
               <ResultRow label="MAASP (current mud)" value={fmt(result.maaspInitialPsi, 0)} unit="psi" />
             )}
@@ -213,44 +225,25 @@ export default function KillSheetScreen() {
           )}
 
           <Results title="Drill pipe pressure schedule (ICP → FCP)">
-            <View style={st.schedHead}>
-              <Text style={st.schedCol}>Strokes</Text>
-              <Text style={st.schedCol}>bbl</Text>
-              {result.schedule[0]?.timeMin !== undefined && <Text style={st.schedCol}>min</Text>}
-              <Text style={[st.schedCol, { textAlign: "right" }]}>DP press (psi)</Text>
-            </View>
-            {result.schedule.map((r, i) => (
-              <View key={i} style={st.schedRow}>
-                <Text style={st.schedCell}>{r.strokes}</Text>
-                <Text style={st.schedCell}>{fmt(r.volumeBbl, 0)}</Text>
-                {r.timeMin !== undefined && <Text style={st.schedCell}>{fmt(r.timeMin, 1)}</Text>}
-                <Text style={[st.schedCell, { textAlign: "right", color: C.accent, fontWeight: "700" }]}>
-                  {fmt(r.pressurePsi, 0)}
-                </Text>
-              </View>
-            ))}
+            <DataTable
+              columns={[
+                { title: "Strokes" },
+                { title: "bbl" },
+                ...(hasTime ? [{ title: "min" }] : []),
+                { title: "DP press (psi)", align: "right" as const, tone: "key" as const },
+              ]}
+              rows={result.schedule.map((r) => [
+                String(r.strokes),
+                fmt(r.volumeBbl, 0),
+                ...(hasTime ? [fmt(r.timeMin, 1)] : []),
+                fmt(r.pressurePsi, 0),
+              ])}
+            />
           </Results>
         </>
       ) : (
-        <ErrorBox message="Enter TVD, mud weight, SIDPP, SICP, SCR pressure, pump output and volumes to compute the kill sheet." />
+        <Hint text="Enter TVD, mud weight, SIDPP, SICP, SCR pressure, pump output and volumes to compute the kill sheet." />
       )}
     </Screen>
   );
 }
-
-const st = StyleSheet.create({
-  schedHead: {
-    flexDirection: "row",
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: "#1E3A4F",
-  },
-  schedCol: { flex: 1, color: C.blue, fontSize: 12, fontWeight: "700" },
-  schedRow: {
-    flexDirection: "row",
-    paddingVertical: 5,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#1E3A4F",
-  },
-  schedCell: { flex: 1, color: C.text, fontSize: 13 },
-});
