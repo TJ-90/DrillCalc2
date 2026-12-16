@@ -73,6 +73,8 @@ function parseRows(stringRows: StringRow[], holeRows: HoleRow[]): WellConfig | {
     if (od === undefined || id === undefined || ppf === undefined || len === undefined) {
       return { error: `Fill all numbers for "${r.name || "unnamed component"}"` };
     }
+    if (od <= 0 || id <= 0) return { error: `"${r.name}": OD and ID must be greater than zero` };
+    if (ppf < 0 || len < 0) return { error: `"${r.name}": weight and length cannot be negative` };
     if (id >= od) return { error: `"${r.name}": ID must be smaller than OD` };
     string.push({ name: r.name || "component", odIn: od, idIn: id, weightPpf: ppf, lengthFt: len });
   }
@@ -83,6 +85,8 @@ function parseRows(stringRows: StringRow[], holeRows: HoleRow[]): WellConfig | {
     if (id === undefined || bottom === undefined) {
       return { error: `Fill all numbers for "${r.name || "unnamed section"}"` };
     }
+    if (id <= 0) return { error: `"${r.name}": hole size must be greater than zero` };
+    if (bottom < 0) return { error: `"${r.name}": bottom MD cannot be negative` };
     holes.push({ name: r.name || "section", idIn: id, bottomMd: bottom, cased: r.cased });
   }
   return { string, holes };
