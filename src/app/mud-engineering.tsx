@@ -332,7 +332,7 @@ export default function MudEngineeringScreen() {
   };
 
   return (
-    <Screen onReset={form.reset}>
+    <Screen form={form}>
       <Note text="Mud Engineering Calculator — Bruce Guthrie. Select units, pick a function, enter the values and calculate." />
 
       <Section title="Select Units">

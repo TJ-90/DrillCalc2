@@ -33,6 +33,7 @@ const useStyles = themed((c) =>
     sectionTitle: { ...T.title, color: c.text, marginBottom: 12 },
     sectionSub: { ...T.small, color: c.sub, marginTop: -8, marginBottom: 12 },
     row: { flexDirection: "row", gap: 12 },
+    half: { flex: 1 },
     field: { flex: 1, marginBottom: 12, justifyContent: "flex-end" },
     fieldLabel: { ...T.label, color: c.sub, marginBottom: 6 },
     inputBox: {
@@ -202,10 +203,10 @@ export function confirmAction(
 
 export function Screen({
   children,
-  onReset,
+  form,
 }: {
   children: React.ReactNode;
-  onReset?: () => void;
+  form?: { reset: () => void; keep: () => void; restoredAt?: number };
 }) {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -218,7 +219,7 @@ export function Screen({
       behavior="padding"
       keyboardVerticalOffset={headerHeight}
     >
-      {onReset ? (
+      {form ? (
         <Stack.Screen
           options={{
             headerRight: () => (
@@ -230,7 +231,7 @@ export function Screen({
                     "Reset inputs?",
                     "All values on this screen go back to their defaults.",
                     "Reset",
-                    onReset,
+                    form.reset,
                   )
                 }
               >
@@ -244,7 +245,31 @@ export function Screen({
         contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 40 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={s.column}>{children}</View>
+        <View style={s.column}>
+          {form?.restoredAt !== undefined ? (
+            <View style={s.warnBox}>
+              <Text style={s.warnText}>
+                These values were saved on{" "}
+                {new Date(form.restoredAt).toLocaleString(undefined, {
+                  day: "numeric",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+                . Check each one before you use the results.
+              </Text>
+              <Row>
+                <View style={s.half}>
+                  <Btn title="Keep values" kind="ghost" onPress={form.keep} />
+                </View>
+                <View style={s.half}>
+                  <Btn title="Reset" kind="danger" onPress={form.reset} />
+                </View>
+              </Row>
+            </View>
+          ) : null}
+          {children}
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );

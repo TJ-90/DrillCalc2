@@ -68,7 +68,7 @@ export default function HydraulicsScreen() {
   }, [v, well]);
 
   return (
-    <Screen onReset={form.reset}>
+    <Screen form={form}>
       <Note text="Bingham-plastic system losses using the string and hole sections from Well Configuration. Pump pressure = surface + pipe + bit + annulus losses; ECD adds annular losses to mud weight." />
 
       <Section title="Mud & rate">

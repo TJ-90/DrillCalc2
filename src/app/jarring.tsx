@@ -57,7 +57,7 @@ export default function JarringScreen() {
   }, [v]);
 
   return (
-    <Screen onReset={form.reset}>
+    <Screen form={form}>
       <Note text="Weight-indicator targets for firing and re-cocking a hydraulic drilling jar. Pump-open force extends the jar: it helps up-jarring and opposes down-jarring." />
 
       <Section title="String above the jar">

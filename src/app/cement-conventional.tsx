@@ -81,7 +81,7 @@ export default function ConventionalCementScreen() {
   }, [v]);
 
   return (
-    <Screen onReset={form.reset}>
+    <Screen form={form}>
       <Note text="Single-stage job with bottom and top plugs. Slurry fills rathole, open-hole annulus (with excess), cased annulus up to TOC and the shoe track. Displacement bumps the top plug on the float collar." />
 
       <Section title="Casing being cemented">

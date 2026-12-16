@@ -90,7 +90,7 @@ export default function BalancedPlugScreen() {
   }, [v, twoZone]);
 
   return (
-    <Screen onReset={form.reset}>
+    <Screen form={form}>
       <SegButtons
         options={[
           { label: "Open hole", value: "open-hole" },

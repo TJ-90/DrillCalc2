@@ -60,7 +60,7 @@ export default function NozzlesScreen() {
   }, [v]);
 
   return (
-    <Screen onReset={form.reset}>
+    <Screen form={form}>
       <Note text="Nozzle sizes in 32nds of an inch (e.g. 12, 12, 13). ΔP = MW·Q² / (12031·Cd²·TFA²) with Cd = 0.95 by default." />
       <Section title="Bit & mud">
         <TextField label="Nozzles (32nds, comma separated)" value={v.nozzles} onChangeText={set("nozzles")} placeholder="12, 12, 12" />

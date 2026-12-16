@@ -108,7 +108,7 @@ export default function KillSheetScreen() {
   const hasTime = result?.schedule[0]?.timeMin !== undefined;
 
   return (
-    <Screen onReset={form.reset}>
+    <Screen form={form}>
       <SegButtons
         options={[
           { label: "Vertical well", value: "vertical" },

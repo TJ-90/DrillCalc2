@@ -78,7 +78,7 @@ export default function StabInCementScreen() {
   }, [v]);
 
   return (
-    <Screen onReset={form.reset}>
+    <Screen form={form}>
       <Note text="Inner-string (stab-in) job: drill pipe is stabbed into the stab-in float collar and cement is pumped through the DP — typical for large surface/conductor casing. TOC = 0 means cement to surface." />
 
       <Section title="Casing being cemented">
