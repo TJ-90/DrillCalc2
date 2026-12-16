@@ -429,7 +429,7 @@ export function KeyStats({ items }: { items: Stat[] }) {
     <View style={s.keyRow}>
       {items.map((it) => (
         <View key={it.label} style={s.keyTile}>
-          <Text style={s.keyLabel} numberOfLines={1}>
+          <Text style={s.keyLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
             {it.label}
           </Text>
           <Text style={s.keyValue} numberOfLines={1} adjustsFontSizeToFit>
@@ -512,6 +512,8 @@ export function DataTable({ columns, rows }: { columns: Column[]; rows: string[]
             <Text
               key={i}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               style={[
                 s.tableCell,
                 col.tone === "key" && s.tableKey,
