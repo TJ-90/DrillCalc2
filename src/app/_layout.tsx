@@ -9,13 +9,19 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { useFonts } from "expo-font";
 import { loadForms } from "@/store/forms";
-import { WellProvider } from "@/store/well";
+import { useWell, WellProvider } from "@/store/well";
 import { F, loadThemeMode, ThemeProvider, useTheme } from "@/theme";
 
 SplashScreen.preventAutoHideAsync();
 
 function Nav() {
   const { c, scheme } = useTheme();
+  const { loaded } = useWell();
+  useEffect(() => {
+    if (loaded) SplashScreen.hide();
+  }, [loaded]);
+  // Keep the splash up until the saved well is read, or home flashes the example well.
+  if (!loaded) return null;
   return (
     <>
       <StatusBar style={scheme === "night" ? "light" : "dark"} />
@@ -55,12 +61,7 @@ export default function RootLayout() {
     Promise.all([loadForms(), loadThemeMode()]).then(() => setReady(true));
   }, []);
 
-  const done = (fontsLoaded || fontError) && ready;
-  useEffect(() => {
-    if (done) SplashScreen.hide();
-  }, [done]);
-
-  if (!done) return null;
+  if (!((fontsLoaded || fontError) && ready)) return null;
 
   return (
     <ThemeProvider>
