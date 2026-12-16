@@ -1,18 +1,31 @@
+import {
+  BarlowSemiCondensed_500Medium,
+  BarlowSemiCondensed_600SemiBold,
+  BarlowSemiCondensed_700Bold,
+} from "@expo-google-fonts/barlow-semi-condensed";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { C } from "@/components/ui";
+import { useEffect, useState } from "react";
+import { useFonts } from "expo-font";
+import { loadForms } from "@/store/forms";
 import { WellProvider } from "@/store/well";
+import { F, loadThemeMode, ThemeProvider, useTheme } from "@/theme";
 
-export default function RootLayout() {
+SplashScreen.preventAutoHideAsync();
+
+function Nav() {
+  const { c, scheme } = useTheme();
   return (
-    <WellProvider>
-      <StatusBar style="light" />
+    <>
+      <StatusBar style={scheme === "night" ? "light" : "dark"} />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: C.bg },
-          headerTintColor: C.text,
-          headerTitleStyle: { fontWeight: "700" },
-          contentStyle: { backgroundColor: C.bg },
+          headerStyle: { backgroundColor: c.bg },
+          headerTintColor: c.text,
+          headerTitleStyle: { fontFamily: F.semibold, fontSize: 20 },
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: c.bg },
         }}
       >
         <Stack.Screen name="index" options={{ title: "DrillCalc" }} />
@@ -26,6 +39,34 @@ export default function RootLayout() {
         <Stack.Screen name="cement-stabin" options={{ title: "Stab-in Cementation" }} />
         <Stack.Screen name="hydraulics" options={{ title: "Mud Hydraulics" }} />
       </Stack>
-    </WellProvider>
+    </>
+  );
+}
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    [F.medium]: BarlowSemiCondensed_500Medium,
+    [F.semibold]: BarlowSemiCondensed_600SemiBold,
+    [F.bold]: BarlowSemiCondensed_700Bold,
+  });
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    Promise.all([loadForms(), loadThemeMode()]).then(() => setReady(true));
+  }, []);
+
+  const done = (fontsLoaded || fontError) && ready;
+  useEffect(() => {
+    if (done) SplashScreen.hide();
+  }, [done]);
+
+  if (!done) return null;
+
+  return (
+    <ThemeProvider>
+      <WellProvider>
+        <Nav />
+      </WellProvider>
+    </ThemeProvider>
   );
 }
