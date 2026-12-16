@@ -392,7 +392,7 @@ export default function MudEngineeringScreen() {
         )}
       </Section>
 
-      <Section title={FUNCTIONS[fnIndex]}>
+      <Section title="Values">
         {chunk(fields, 2).map((pair, ri) => (
           <Row key={ri}>
             {pair.map((f) => (

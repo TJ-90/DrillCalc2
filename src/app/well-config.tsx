@@ -162,6 +162,12 @@ export default function WellConfigScreen() {
       holeRows.map((r, j) => (j === i ? { ...r, ...patch } : r)),
     );
 
+  // Removal autosaves, so a named row asks first; a blank row has nothing to lose.
+  const confirmRemove = (name: string, remove: () => void) =>
+    name.trim() === ""
+      ? remove()
+      : confirmAction(`Remove ${name}?`, "The well is saved as soon as you remove it.", "Remove", remove);
+
   const shown = valid ?? well;
 
   return (
@@ -184,9 +190,11 @@ export default function WellConfigScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${r.name || "component"}`}
                 onPress={() =>
-                  commit(
-                    stringRows.filter((_, j) => j !== i),
-                    holeRows,
+                  confirmRemove(r.name, () =>
+                    commit(
+                      stringRows.filter((_, j) => j !== i),
+                      holeRows,
+                    ),
                   )
                 }
               >
@@ -245,9 +253,11 @@ export default function WellConfigScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${r.name || "section"}`}
                 onPress={() =>
-                  commit(
-                    stringRows,
-                    holeRows.filter((_, j) => j !== i),
+                  confirmRemove(r.name, () =>
+                    commit(
+                      stringRows,
+                      holeRows.filter((_, j) => j !== i),
+                    ),
                   )
                 }
               >

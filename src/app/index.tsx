@@ -1,4 +1,4 @@
-import { Href, Link } from "expo-router";
+import { Href, useRouter } from "expo-router";
 import { Fragment, useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -138,6 +138,7 @@ function plural(n: number, one: string, many: string) {
 
 function ActiveWell() {
   const s = useStyles();
+  const router = useRouter();
   const { well } = useWell();
   const facts = useMemo(() => {
     const split = annulusVolumeSplit(annulusSegments(well.string, well.holes));
@@ -149,46 +150,46 @@ function ActiveWell() {
   }, [well]);
 
   return (
-    <Link href="/well-config" asChild>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Active well, edit"
-        style={({ pressed }) => [s.card, pressed && s.rowPressed]}
-      >
-        <View style={s.wellBody}>
-          <View style={s.wellHead}>
-            <Text style={s.wellTitle}>Active well</Text>
-            <Text style={s.edit}>Edit</Text>
-          </View>
-          <View style={s.wellMain}>
-            <View style={s.schematic}>
-              <WellSchematic string={well.string} holes={well.holes} height={132} />
-            </View>
-            <View style={s.wellFacts}>
-              {facts.map((f) => (
-                <View key={f.label} style={s.fact}>
-                  <Text style={s.factLabel}>{f.label}</Text>
-                  <Text style={s.factValue}>
-                    {f.value}
-                    <Text style={s.factUnit}> {f.unit}</Text>
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-          <Text style={s.counts}>
-            {plural(well.string.length, "string component", "string components")},{" "}
-            {plural(well.holes.length, "hole section", "hole sections")}
-          </Text>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Active well, edit"
+      onPress={() => router.push("/well-config")}
+      style={({ pressed }) => [s.card, pressed && s.rowPressed]}
+    >
+      <View style={s.wellBody}>
+        <View style={s.wellHead}>
+          <Text style={s.wellTitle}>Active well</Text>
+          <Text style={s.edit}>Edit</Text>
         </View>
-      </Pressable>
-    </Link>
+        <View style={s.wellMain}>
+          <View style={s.schematic}>
+            <WellSchematic string={well.string} holes={well.holes} height={132} />
+          </View>
+          <View style={s.wellFacts}>
+            {facts.map((f) => (
+              <View key={f.label} style={s.fact}>
+                <Text style={s.factLabel}>{f.label}</Text>
+                <Text style={s.factValue}>
+                  {f.value}
+                  <Text style={s.factUnit}> {f.unit}</Text>
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        <Text style={s.counts}>
+          {plural(well.string.length, "string component", "string components")},{" "}
+          {plural(well.holes.length, "hole section", "hole sections")}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
 
 export default function Home() {
   const s = useStyles();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { mode, setMode } = useTheme();
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
@@ -200,18 +201,18 @@ export default function Home() {
             <Text style={s.groupTitle}>{g.title}</Text>
             <View style={s.card}>
               {g.items.map((it, i) => (
-                <Link key={it.title} href={it.href} asChild>
-                  <Pressable
-                    accessibilityRole="button"
-                    style={({ pressed }) => [s.row, i > 0 && s.rowDivider, pressed && s.rowPressed]}
-                  >
-                    <View style={s.rowText}>
-                      <Text style={s.rowTitle}>{it.title}</Text>
-                      <Text style={s.rowSub}>{it.sub}</Text>
-                    </View>
-                    <Text style={s.chevron}>›</Text>
-                  </Pressable>
-                </Link>
+                <Pressable
+                  key={it.title}
+                  accessibilityRole="button"
+                  onPress={() => router.push(it.href)}
+                  style={({ pressed }) => [s.row, i > 0 && s.rowDivider, pressed && s.rowPressed]}
+                >
+                  <View style={s.rowText}>
+                    <Text style={s.rowTitle}>{it.title}</Text>
+                    <Text style={s.rowSub}>{it.sub}</Text>
+                  </View>
+                  <Text style={s.chevron}>›</Text>
+                </Pressable>
               ))}
             </View>
           </Fragment>

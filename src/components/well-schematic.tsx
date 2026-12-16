@@ -7,7 +7,8 @@ import { T, themed } from "@/theme";
 
 /** Below this width the depth labels would crowd the drawing, so they are dropped. */
 const LABEL_MIN_WIDTH = 170;
-const LABEL_COLUMN = 76;
+/** A well is far deeper than it is wide; a full-width drawing reads as a block. */
+const DRAWING_MAX_WIDTH = 96;
 const WALL = 3;
 const FORMATION_REACH = 4;
 const BIT_THICKNESS = 3;
@@ -15,8 +16,8 @@ const BIT_THICKNESS = 3;
 const useStyles = themed((c) =>
   StyleSheet.create({
     wrap: { flexDirection: "row" },
-    drawing: { flex: 1 },
-    labels: { width: LABEL_COLUMN },
+    drawing: { flex: 1, maxWidth: DRAWING_MAX_WIDTH },
+    labels: { flex: 1 },
     mark: { ...T.small, position: "absolute", left: 8, color: c.sub, fontVariant: ["tabular-nums"] },
     formation: {
       position: "absolute",

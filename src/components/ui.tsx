@@ -49,6 +49,8 @@ const useStyles = themed((c) =>
     input: {
       ...T.value,
       flex: 1,
+      // A web <input> has an intrinsic width; without this it pushes the suffix out of the box.
+      minWidth: 0,
       color: c.text,
       fontVariant: ["tabular-nums"],
       paddingVertical: 8,
