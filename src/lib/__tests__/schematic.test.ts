@@ -89,15 +89,22 @@ describe("wellSchematic", () => {
     expect(w.marks).toEqual([{ at: 1, md: 2000 }]);
   });
 
-  it("drops a mark closer than 8% to the previous one", () => {
+  it("keeps TD and drops a shallower mark closer than 8% to it", () => {
     const holes: HoleSection[] = [
       { name: "a", idIn: 12, bottomMd: 9400, cased: true },
       { name: "b", idIn: 8, bottomMd: 10000, cased: false },
     ];
     const w = wellSchematic([pipe(5, 10000)], holes);
-    expect(w.marks).toEqual([
-      { at: 0.94, md: 9400 },
-    ]);
+    expect(w.marks).toEqual([{ at: 1, md: 10000 }]);
+  });
+
+  it("keeps a shallow mark near surface when it clears the next one", () => {
+    const holes: HoleSection[] = [
+      { name: "a", idIn: 12, bottomMd: 300, cased: true },
+      { name: "b", idIn: 8, bottomMd: 10000, cased: false },
+    ];
+    const w = wellSchematic([pipe(5, 9990)], holes);
+    expect(w.marks.map((m) => m.md)).toEqual([300, 10000]);
   });
 
   it("sorts unordered holes", () => {

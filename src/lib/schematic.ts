@@ -66,12 +66,14 @@ export function wellSchematic(string: StringComponent[], holes: HoleSection[]): 
 
   const depths = sorted.map((h) => h.bottomMd).filter((md) => md > 0);
   if (bitMd > 0) depths.push(bitMd);
+  // Walk from TD up so the deepest label always survives.
   const marks: WellSchematic["marks"] = [];
-  for (const md of depths.sort((a, b) => a - b)) {
+  for (const md of depths.sort((a, b) => b - a)) {
     const at = md / totalMd;
     const last = marks[marks.length - 1];
-    if (!last || at - last.at >= MIN_MARK_GAP) marks.push({ at, md });
+    if (!last || last.at - at >= MIN_MARK_GAP) marks.push({ at, md });
   }
+  marks.reverse();
 
   return { totalMd, holes: holeBands, pipes, bit: bitMd / totalMd, marks };
 }
