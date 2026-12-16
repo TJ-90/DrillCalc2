@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import {
   ErrorBox,
+  Hint,
+  KeyStats,
   Note,
   NumField,
   ResultRow,
@@ -13,34 +15,40 @@ import {
   num,
 } from "@/components/ui";
 import { computeStabInCementation } from "@/lib/cementation";
+import { useForm } from "@/store/forms";
+
+const DEFAULTS = {
+  casingOd: "13.375",
+  casingId: "12.415",
+  shoe: "2500",
+  fc: "2460",
+  holeId: "17.5",
+  holeTd: "",
+  prevId: "19.124",
+  prevShoe: "500",
+  toc: "0",
+  dpId: "4.276",
+  excess: "50",
+  yieldFt3: "1.18",
+  mixWater: "5.2",
+  pumpOut: "0.119",
+};
 
 export default function StabInCementScreen() {
-  const [casingOd, setCasingOd] = useState("13.375");
-  const [casingId, setCasingId] = useState("12.415");
-  const [shoe, setShoe] = useState("2500");
-  const [fc, setFc] = useState("2460");
-  const [holeId, setHoleId] = useState("17.5");
-  const [holeTd, setHoleTd] = useState("");
-  const [prevId, setPrevId] = useState("19.124");
-  const [prevShoe, setPrevShoe] = useState("500");
-  const [toc, setToc] = useState("0");
-  const [dpId, setDpId] = useState("4.276");
-  const [excess, setExcess] = useState("50");
-  const [yieldFt3, setYieldFt3] = useState("1.18");
-  const [mixWater, setMixWater] = useState("5.2");
-  const [pumpOut, setPumpOut] = useState("0.119");
+  const form = useForm("cement-stabin", DEFAULTS);
+  const { v, set } = form;
 
   const result = useMemo(() => {
-    const co = num(casingOd);
-    const ci = num(casingId);
-    const sh = num(shoe);
-    const f = num(fc);
-    const hi = num(holeId);
-    const pi = num(prevId);
-    const ps = num(prevShoe);
-    const t = num(toc);
-    const dp = num(dpId);
-    const y = num(yieldFt3);
+    const co = num(v.casingOd);
+    const ci = num(v.casingId);
+    const sh = num(v.shoe);
+    const f = num(v.fc);
+    const hi = num(v.holeId);
+    const pi = num(v.prevId);
+    const ps = num(v.prevShoe);
+    const t = num(v.toc);
+    const dp = num(v.dpId);
+    const y = num(v.yieldFt3);
     if (
       co === undefined || ci === undefined || sh === undefined || f === undefined ||
       hi === undefined || pi === undefined || ps === undefined || t === undefined ||
@@ -56,65 +64,74 @@ export default function StabInCementScreen() {
         openHoleIdIn: hi,
         prevCasingIdIn: pi,
         prevShoeMd: ps,
-        holeTdMd: num(holeTd),
+        holeTdMd: num(v.holeTd),
         tocMd: t,
         dpIdIn: dp,
-        excessOpenHolePct: num(excess),
+        excessOpenHolePct: num(v.excess),
         slurryYieldFt3Sk: y,
-        mixWaterGalSk: num(mixWater),
-        pumpOutputBblStk: num(pumpOut),
+        mixWaterGalSk: num(v.mixWater),
+        pumpOutputBblStk: num(v.pumpOut),
       });
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [casingOd, casingId, shoe, fc, holeId, holeTd, prevId, prevShoe, toc, dpId, excess, yieldFt3, mixWater, pumpOut]);
+  }, [v]);
 
   return (
-    <Screen>
+    <Screen onReset={form.reset}>
       <Note text="Inner-string (stab-in) job: drill pipe is stabbed into the stab-in float collar and cement is pumped through the DP — typical for large surface/conductor casing. TOC = 0 means cement to surface." />
 
       <Section title="Casing being cemented">
         <Row>
-          <NumField label="Casing OD" suffix="in" value={casingOd} onChangeText={setCasingOd} />
-          <NumField label="Casing ID" suffix="in" value={casingId} onChangeText={setCasingId} />
+          <NumField label="Casing OD" suffix="in" value={v.casingOd} onChangeText={set("casingOd")} />
+          <NumField label="Casing ID" suffix="in" value={v.casingId} onChangeText={set("casingId")} />
         </Row>
         <Row>
-          <NumField label="Shoe MD" suffix="ft" value={shoe} onChangeText={setShoe} />
-          <NumField label="Stab-in collar MD" suffix="ft" value={fc} onChangeText={setFc} />
+          <NumField label="Shoe MD" suffix="ft" value={v.shoe} onChangeText={set("shoe")} />
+          <NumField label="Stab-in collar MD" suffix="ft" value={v.fc} onChangeText={set("fc")} />
         </Row>
       </Section>
 
       <Section title="Hole & previous casing">
         <Row>
-          <NumField label="Open hole size" suffix="in" value={holeId} onChangeText={setHoleId} />
-          <NumField label="Hole TD (opt.)" suffix="ft" value={holeTd} onChangeText={setHoleTd} />
+          <NumField label="Open hole size" suffix="in" value={v.holeId} onChangeText={set("holeId")} />
+          <NumField label="Hole TD (opt.)" suffix="ft" value={v.holeTd} onChangeText={set("holeTd")} />
         </Row>
         <Row>
-          <NumField label="Prev. casing/cond. ID" suffix="in" value={prevId} onChangeText={setPrevId} />
-          <NumField label="Prev. shoe MD" suffix="ft" value={prevShoe} onChangeText={setPrevShoe} />
+          <NumField label="Prev. casing/cond. ID" suffix="in" value={v.prevId} onChangeText={set("prevId")} />
+          <NumField label="Prev. shoe MD" suffix="ft" value={v.prevShoe} onChangeText={set("prevShoe")} />
         </Row>
         <Row>
-          <NumField label="Planned TOC" suffix="ft" value={toc} onChangeText={setToc} />
-          <NumField label="OH excess" suffix="%" value={excess} onChangeText={setExcess} />
+          <NumField label="Planned TOC" suffix="ft" value={v.toc} onChangeText={set("toc")} />
+          <NumField label="OH excess" suffix="%" value={v.excess} onChangeText={set("excess")} />
         </Row>
       </Section>
 
       <Section title="Inner string & slurry">
-        <NumField label="Drill pipe ID" suffix="in" value={dpId} onChangeText={setDpId} />
+        <NumField label="Drill pipe ID" suffix="in" value={v.dpId} onChangeText={set("dpId")} />
         <Row>
-          <NumField label="Slurry yield" suffix="ft³/sk" value={yieldFt3} onChangeText={setYieldFt3} />
-          <NumField label="Mix water" suffix="gal/sk" value={mixWater} onChangeText={setMixWater} />
+          <NumField label="Slurry yield" suffix="ft³/sk" value={v.yieldFt3} onChangeText={set("yieldFt3")} />
+          <NumField label="Mix water" suffix="gal/sk" value={v.mixWater} onChangeText={set("mixWater")} />
         </Row>
-        <NumField label="Pump output (opt.)" suffix="bbl/stk" value={pumpOut} onChangeText={setPumpOut} />
+        <NumField label="Pump output (opt.)" suffix="bbl/stk" value={v.pumpOut} onChangeText={set("pumpOut")} />
       </Section>
 
       {result === undefined ? (
-        <ErrorBox message="Enter casing, hole, drill pipe and slurry data." />
+        <Hint text="Enter casing, hole, drill pipe and slurry data." />
       ) : "error" in result ? (
         <ErrorBox message={result.error!} />
       ) : (
         <>
           <Warnings items={result.warnings} />
+          <KeyStats
+            items={[
+              { label: "Cement", value: fmt(result.sacks, 0), unit: "sx" },
+              { label: "Displacement", value: fmt(result.displacementBbl, 1), unit: "bbl" },
+              ...(result.displacementStrokes !== undefined
+                ? [{ label: "Strokes", value: fmt(result.displacementStrokes, 0), unit: "stk" }]
+                : []),
+            ]}
+          />
           <Results title="Slurry volume">
             {result.breakdown.map((b, i) => (
               <ResultRow
@@ -125,15 +142,14 @@ export default function StabInCementScreen() {
               />
             ))}
             <ResultRow label="Total slurry" value={`${fmt(result.slurryVolumeBbl, 1)} bbl (${fmt(result.slurryVolumeFt3, 0)} ft³)`} strong />
-            <ResultRow label="Sacks of cement" value={fmt(result.sacks, 0)} unit="sx" strong />
             {result.mixWaterGal !== undefined && (
               <ResultRow label="Mix water" value={`${fmt(result.mixWaterGal, 0)} gal (${fmt(result.mixWaterBbl, 1)} bbl)`} />
             )}
           </Results>
           <Results title="Displacement">
-            <ResultRow label="DP displacement to clear stab-in" value={fmt(result.displacementBbl, 1)} unit="bbl" strong />
+            <ResultRow label="DP displacement to clear stab-in" value={fmt(result.displacementBbl, 1)} unit="bbl" />
             {result.displacementStrokes !== undefined && (
-              <ResultRow label="Displacement strokes" value={fmt(result.displacementStrokes, 0)} unit="stk" strong />
+              <ResultRow label="Displacement strokes" value={fmt(result.displacementStrokes, 0)} unit="stk" />
             )}
           </Results>
         </>
