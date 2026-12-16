@@ -1,14 +1,17 @@
 /**
  * Calculator inputs, saved per screen so a driller never retypes after the
  * app is backgrounded or killed. One AsyncStorage blob; memory is the source
- * of truth and writes are debounced.
+ * of truth and writes are debounced. A form whose last edit is older than
+ * STALE_AFTER_MS is flagged so the screen can ask whether to keep it.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 
 const KEY = "drillcalc.forms.v1";
 const DEBOUNCE_MS = 300;
+// Pump rates and shut-in readings are retaken every tour; six hours is well inside one.
+const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
 
 interface Entry {
   values: Record<string, string>;
@@ -18,8 +21,6 @@ interface Entry {
 type Saved = Record<string, Entry>;
 
 let saved: Saved = {};
-/** Forms still showing values read from disk at startup, with when they were saved. */
-const restored = new Map<string, number>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 function flush() {
@@ -48,7 +49,6 @@ export async function loadForms(): Promise<void> {
       for (const [id, entry] of Object.entries(parsed as Record<string, unknown>)) {
         if (!isEntry(entry)) continue;
         saved[id] = entry;
-        restored.set(id, entry.savedAt);
       }
     }
   } catch {}
@@ -64,6 +64,12 @@ function isEntry(x: unknown): x is Entry {
     typeof e.values === "object" &&
     !Array.isArray(e.values)
   );
+}
+
+/** When the saved values were last edited, if that was long enough ago to doubt them. */
+function staleStamp(id: string): number | undefined {
+  const entry = saved[id];
+  return entry && Date.now() - entry.savedAt > STALE_AFTER_MS ? entry.savedAt : undefined;
 }
 
 function initial<T extends Record<string, string>>(id: string, defaults: T): T {
@@ -85,24 +91,38 @@ export function useForm<T extends Record<string, string>>(
   set: <K extends keyof T>(key: K) => (value: T[K]) => void;
   patch: (values: Partial<T>) => void;
   reset: () => void;
-  /** Set while the form shows values from disk that the user has neither kept nor reset. */
+  /** When the shown values were last edited, while that is stale and the user has neither kept nor reset them. */
   restoredAt: number | undefined;
   keep: () => void;
 } {
   const [v, setV] = useState<T>(() => initial(id, defaults));
-  const [, rerender] = useState(0);
+  const [restoredAt, setRestoredAt] = useState(() => staleStamp(id));
   // Handlers read the latest values here so two edits in one tick both land.
   const latest = useRef(v);
+
+  // An app left open overnight and then foregrounded has no remount to notice it.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") setRestoredAt(staleStamp(id));
+    });
+    return () => sub.remove();
+  }, [id]);
 
   const commit = (next: T) => {
     latest.current = next;
     setV(next);
-    saved[id] = { values: next, savedAt: Date.now() };
+    // Untouched neighbours are still old, so editing one field must not hide the notice.
+    saved[id] = { values: next, savedAt: staleStamp(id) ?? Date.now() };
     schedule();
   };
 
   const keep = () => {
-    if (restored.delete(id)) rerender((n) => n + 1);
+    const entry = saved[id];
+    if (entry) {
+      entry.savedAt = Date.now();
+      schedule();
+    }
+    setRestoredAt(undefined);
   };
 
   return {
@@ -114,9 +134,9 @@ export function useForm<T extends Record<string, string>>(
       setV(defaults);
       delete saved[id];
       schedule();
-      keep();
+      setRestoredAt(undefined);
     },
-    restoredAt: restored.get(id),
+    restoredAt,
     keep,
   };
 }
