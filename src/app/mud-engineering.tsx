@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
-  Btn,
-  C,
   ErrorBox,
+  FieldLabel,
+  Hint,
   NumField,
   Note,
   Results,
@@ -39,11 +39,40 @@ import {
   weightUpConstantVolume,
   weightUpVolumeIncrease,
 } from "@/lib/mudcalc";
+import { useForm } from "@/store/forms";
+import { T, themed } from "@/theme";
+
+const EMPTY = {
+  d1: "",
+  d2: "",
+  d3: "",
+  v1: "",
+  v2: "",
+  v3: "",
+  agent: "",
+  dil: "",
+  owr1: "",
+  owr2: "",
+  oilpct: "",
+  oilsg: "",
+  barite: "",
+  water: "",
+  oil: "",
+  oild: "",
+};
+type FieldKey = keyof typeof EMPTY;
+
+const DEFAULTS = {
+  densityUnit: "ppg" as DensityUnit,
+  volumeUnit: "bbls" as VolumeUnit,
+  fn: "0",
+  ...EMPTY,
+};
 
 type FieldUnit = "density" | "volume" | "percent" | "sg" | "mt";
 
 interface FieldDef {
-  key: string;
+  key: FieldKey;
   label: string;
   unit: FieldUnit;
 }
@@ -144,16 +173,16 @@ interface OutLine {
 }
 
 export default function MudEngineeringScreen() {
-  const [densityUnit, setDensityUnit] = useState<DensityUnit>("ppg");
-  const [volumeUnit, setVolumeUnit] = useState<VolumeUnit>("bbls");
-  const [fnIndex, setFnIndex] = useState(0);
-  const [vals, setVals] = useState<Record<string, string>>({});
+  const form = useForm("mud", DEFAULTS);
+  const { v, set } = form;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const st = useStyles();
 
+  const { densityUnit, volumeUnit } = v;
+  const fnIndex = FIELDS[Number(v.fn)] ? Number(v.fn) : 0;
   const fields = FIELDS[fnIndex];
   const dLabel = DENSITY_UNIT_LABELS[densityUnit];
   const vLabel = VOLUME_UNIT_LABELS[volumeUnit];
-
-  const set = (key: string, t: string) => setVals((s) => ({ ...s, [key]: t }));
 
   const unitFor = (u: FieldUnit) =>
     u === "density" ? dLabel : u === "volume" ? vLabel : u === "percent" ? "%" : u === "mt" ? "MT" : "SG";
@@ -162,7 +191,7 @@ export default function MudEngineeringScreen() {
     // parse every field for the current function
     const p: Record<string, number> = {};
     for (const f of fields) {
-      const raw = vals[f.key];
+      const raw = v[f.key];
       if (raw === undefined || raw.trim() === "") return null;
       const n = Number(raw.replace(",", "."));
       if (!isFinite(n)) return { error: INVALID_NUMBER };
@@ -287,7 +316,7 @@ export default function MudEngineeringScreen() {
     } catch {
       return { error: INVALID_NUMBER };
     }
-  }, [fnIndex, fields, vals, densityUnit, volumeUnit]);
+  }, [fnIndex, fields, v, densityUnit, volumeUnit]);
 
   const renderLine = (l: OutLine, i: number) => {
     if (l.value2 !== undefined) {
@@ -303,11 +332,11 @@ export default function MudEngineeringScreen() {
   };
 
   return (
-    <Screen>
+    <Screen onReset={form.reset}>
       <Note text="Mud Engineering Calculator — Bruce Guthrie. Select units, pick a function, enter the values and calculate." />
 
       <Section title="Select Units">
-        <Text style={st.subLabel}>Density</Text>
+        <FieldLabel>Density</FieldLabel>
         <SegButtons
           options={[
             { label: "PPG", value: "ppg" },
@@ -315,38 +344,52 @@ export default function MudEngineeringScreen() {
             { label: "PSI/1000 ft", value: "psi1000" },
           ]}
           value={densityUnit}
-          onChange={setDensityUnit}
+          onChange={set("densityUnit")}
         />
-        <Text style={st.subLabel}>Volume</Text>
+        <FieldLabel>Volume</FieldLabel>
         <SegButtons
           options={[
             { label: "bbls", value: "bbls" },
             { label: "m³", value: "m3" },
           ]}
           value={volumeUnit}
-          onChange={setVolumeUnit}
+          onChange={set("volumeUnit")}
         />
       </Section>
 
       <Section title="Function">
-        {FUNCTIONS.map((f: MudFunction, i) => {
-          const active = i === fnIndex;
-          return (
-            <Pressable
-              key={f}
-              onPress={() => {
-                setFnIndex(i);
-                setVals({});
-              }}
-              style={[st.fnRow, active && st.fnRowActive]}
-            >
-              <View style={[st.radio, active && st.radioActive]}>
-                {active ? <View style={st.radioDot} /> : null}
-              </View>
-              <Text style={[st.fnText, active && st.fnTextActive]}>{f}</Text>
-            </Pressable>
-          );
-        })}
+        {!pickerOpen ? (
+          <Pressable
+            onPress={() => setPickerOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`${FUNCTIONS[fnIndex]}, change function`}
+            style={st.current}
+          >
+            <Text style={st.currentName}>{FUNCTIONS[fnIndex]}</Text>
+            <Text style={st.change}>Change</Text>
+          </Pressable>
+        ) : (
+          FUNCTIONS.map((f: MudFunction, i) => {
+            const active = i === fnIndex;
+            return (
+              <Pressable
+                key={f}
+                onPress={() => {
+                  if (i !== fnIndex) form.patch({ ...EMPTY, fn: String(i) });
+                  setPickerOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={st.fnRow}
+              >
+                <View style={[st.radio, active && st.radioActive]}>
+                  {active ? <View style={st.radioDot} /> : null}
+                </View>
+                <Text style={[st.fnText, active && st.fnTextActive]}>{f}</Text>
+              </Pressable>
+            );
+          })
+        )}
       </Section>
 
       <Section title={FUNCTIONS[fnIndex]}>
@@ -357,8 +400,8 @@ export default function MudEngineeringScreen() {
                 key={f.key}
                 label={f.label}
                 suffix={unitFor(f.unit)}
-                value={vals[f.key] ?? ""}
-                onChangeText={(t) => set(f.key, t)}
+                value={v[f.key]}
+                onChangeText={set(f.key)}
               />
             ))}
             {pair.length === 1 ? <View style={{ flex: 1 }} /> : null}
@@ -370,9 +413,7 @@ export default function MudEngineeringScreen() {
       {result && "lines" in result ? (
         <Results title="Results">{result.lines.map(renderLine)}</Results>
       ) : null}
-      {!result ? (
-        <Btn title="Enter all values to calculate" kind="ghost" onPress={() => {}} />
-      ) : null}
+      {!result ? <Hint text="Enter all values to calculate" /> : null}
     </Screen>
   );
 }
@@ -383,28 +424,36 @@ function chunk<T>(arr: T[], n: number): T[][] {
   return out;
 }
 
-const st = StyleSheet.create({
-  subLabel: { color: C.sub, fontSize: 12, marginBottom: 5 },
-  fnRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 9,
-    gap: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: C.border,
-  },
-  fnRowActive: {},
-  radio: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 2,
-    borderColor: C.sub,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  radioActive: { borderColor: C.accent },
-  radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent },
-  fnText: { color: C.sub, fontSize: 14, flex: 1 },
-  fnTextActive: { color: C.text, fontWeight: "700" },
-});
+const useStyles = themed((c) =>
+  StyleSheet.create({
+    current: {
+      minHeight: 48,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    currentName: { ...T.value, color: c.text, flex: 1 },
+    change: { ...T.control, color: c.action },
+    fnRow: {
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.line,
+    },
+    radio: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: c.faint,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    radioActive: { borderColor: c.action },
+    radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.action },
+    fnText: { ...T.body, color: c.sub, flex: 1 },
+    fnTextActive: { color: c.text, fontWeight: "700" },
+  }),
+);
