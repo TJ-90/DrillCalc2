@@ -249,7 +249,7 @@ export function Screen({
           {form?.restoredAt !== undefined ? (
             <View style={s.warnBox}>
               <Text style={s.warnText}>
-                These values were saved on{" "}
+                You last checked these values on{" "}
                 {new Date(form.restoredAt).toLocaleString(undefined, {
                   day: "numeric",
                   month: "short",
