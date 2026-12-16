@@ -2,10 +2,11 @@ import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Btn,
-  C,
   ErrorBox,
-  NumField,
+  FieldLabel,
+  KeyStats,
   Note,
+  NumField,
   ResultRow,
   Results,
   Row,
@@ -13,9 +14,11 @@ import {
   SegButtons,
   Section,
   TextField,
+  confirmAction,
   fmt,
   num,
 } from "@/components/ui";
+import { WellSchematic } from "@/components/well-schematic";
 import {
   HoleSection,
   StringComponent,
@@ -26,7 +29,8 @@ import {
   stringCapacityBbl,
   stringDisplacementBbl,
 } from "@/lib/well";
-import { HOLE_CATALOG, STRING_CATALOG, useWell } from "@/store/well";
+import { DEFAULT_WELL, HOLE_CATALOG, STRING_CATALOG, WellConfig, useWell } from "@/store/well";
+import { T, themed } from "@/theme";
 
 interface StringRow {
   name: string;
@@ -42,86 +46,151 @@ interface HoleRow {
   cased: boolean;
 }
 
+const toStringRows = (string: StringComponent[]): StringRow[] =>
+  string.map((c) => ({
+    name: c.name,
+    od: String(c.odIn),
+    id: String(c.idIn),
+    ppf: String(c.weightPpf),
+    len: String(c.lengthFt),
+  }));
+
+const toHoleRows = (holes: HoleSection[]): HoleRow[] =>
+  holes.map((h) => ({
+    name: h.name,
+    id: String(h.idIn),
+    bottom: String(h.bottomMd),
+    cased: h.cased,
+  }));
+
+function parseRows(stringRows: StringRow[], holeRows: HoleRow[]): WellConfig | { error: string } {
+  const string: StringComponent[] = [];
+  for (const r of stringRows) {
+    const od = num(r.od);
+    const id = num(r.id);
+    const ppf = num(r.ppf);
+    const len = num(r.len);
+    if (od === undefined || id === undefined || ppf === undefined || len === undefined) {
+      return { error: `Fill all numbers for "${r.name || "unnamed component"}"` };
+    }
+    if (id >= od) return { error: `"${r.name}": ID must be smaller than OD` };
+    string.push({ name: r.name || "component", odIn: od, idIn: id, weightPpf: ppf, lengthFt: len });
+  }
+  const holes: HoleSection[] = [];
+  for (const r of holeRows) {
+    const id = num(r.id);
+    const bottom = num(r.bottom);
+    if (id === undefined || bottom === undefined) {
+      return { error: `Fill all numbers for "${r.name || "unnamed section"}"` };
+    }
+    holes.push({ name: r.name || "section", idIn: id, bottomMd: bottom, cased: r.cased });
+  }
+  return { string, holes };
+}
+
+const useStyles = themed((c) =>
+  StyleSheet.create({
+    itemCard: {
+      backgroundColor: c.well,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: c.line,
+      padding: 12,
+      marginBottom: 12,
+    },
+    itemHead: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+    itemName: { flex: 1 },
+    remove: {
+      width: 44,
+      height: 44,
+      marginBottom: 14,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    removeText: { fontSize: 28, lineHeight: 30, color: c.danger },
+    chips: { marginBottom: 12 },
+    chip: {
+      minHeight: 36,
+      paddingHorizontal: 14,
+      marginRight: 8,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: c.line,
+      backgroundColor: c.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    chipText: { ...T.control, fontSize: 14, color: c.action },
+  }),
+);
+
 export default function WellConfigScreen() {
   const { well, setWell, reset } = useWell();
-  const [stringRows, setStringRows] = useState<StringRow[]>(
-    well.string.map((c) => ({
-      name: c.name,
-      od: String(c.odIn),
-      id: String(c.idIn),
-      ppf: String(c.weightPpf),
-      len: String(c.lengthFt),
-    })),
-  );
-  const [holeRows, setHoleRows] = useState<HoleRow[]>(
-    well.holes.map((h) => ({
-      name: h.name,
-      id: String(h.idIn),
-      bottom: String(h.bottomMd),
-      cased: h.cased,
-    })),
-  );
-  const [saved, setSaved] = useState(false);
+  const s = useStyles();
+  const [stringRows, setStringRows] = useState(() => toStringRows(well.string));
+  const [holeRows, setHoleRows] = useState(() => toHoleRows(well.holes));
 
-  const parsed = useMemo(() => {
-    const string: StringComponent[] = [];
-    for (const r of stringRows) {
-      const od = num(r.od);
-      const id = num(r.id);
-      const ppf = num(r.ppf);
-      const len = num(r.len);
-      if (od === undefined || id === undefined || ppf === undefined || len === undefined) {
-        return { error: `Fill all numbers for "${r.name || "unnamed component"}"` };
-      }
-      if (id >= od) return { error: `"${r.name}": ID must be smaller than OD` };
-      string.push({ name: r.name || "component", odIn: od, idIn: id, weightPpf: ppf, lengthFt: len });
-    }
-    const holes: HoleSection[] = [];
-    for (const r of holeRows) {
-      const id = num(r.id);
-      const bottom = num(r.bottom);
-      if (id === undefined || bottom === undefined) {
-        return { error: `Fill all numbers for "${r.name || "unnamed section"}"` };
-      }
-      holes.push({ name: r.name || "section", idIn: id, bottomMd: bottom, cased: r.cased });
-    }
-    return { string, holes };
-  }, [stringRows, holeRows]);
+  const parsed = useMemo(() => parseRows(stringRows, holeRows), [stringRows, holeRows]);
+  const valid = "error" in parsed ? undefined : parsed;
 
   const summary = useMemo(() => {
-    if ("error" in parsed) return undefined;
-    const segs = annulusSegments(parsed.string, parsed.holes);
+    if (!valid) return undefined;
     return {
-      bitMd: stringBottomMd(parsed.string),
-      capacity: stringCapacityBbl(parsed.string),
-      displacement: stringDisplacementBbl(parsed.string),
-      airWeight: stringAirWeightLbs(parsed.string),
-      split: annulusVolumeSplit(segs),
+      bitMd: stringBottomMd(valid.string),
+      capacity: stringCapacityBbl(valid.string),
+      displacement: stringDisplacementBbl(valid.string),
+      airWeight: stringAirWeightLbs(valid.string),
+      split: annulusVolumeSplit(annulusSegments(valid.string, valid.holes)),
     };
-  }, [parsed]);
+  }, [valid]);
 
-  const updateString = (i: number, patch: Partial<StringRow>) => {
-    setSaved(false);
-    setStringRows((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const commit = (nextString: StringRow[], nextHoles: HoleRow[]) => {
+    setStringRows(nextString);
+    setHoleRows(nextHoles);
+    const next = parseRows(nextString, nextHoles);
+    if (!("error" in next)) setWell(next);
   };
-  const updateHole = (i: number, patch: Partial<HoleRow>) => {
-    setSaved(false);
-    setHoleRows((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  };
+
+  const updateString = (i: number, patch: Partial<StringRow>) =>
+    commit(
+      stringRows.map((r, j) => (j === i ? { ...r, ...patch } : r)),
+      holeRows,
+    );
+  const updateHole = (i: number, patch: Partial<HoleRow>) =>
+    commit(
+      stringRows,
+      holeRows.map((r, j) => (j === i ? { ...r, ...patch } : r)),
+    );
+
+  const shown = valid ?? well;
 
   return (
     <Screen>
       <Note text="Components are ordered from surface down. Volumes computed here feed the kill sheet and hydraulics calculators." />
 
+      <Section title="Well schematic">
+        <WellSchematic string={shown.string} holes={shown.holes} height={220} />
+      </Section>
+
       <Section title="Drill string (surface → bit)">
         {stringRows.map((r, i) => (
           <View key={i} style={s.itemCard}>
             <View style={s.itemHead}>
-              <View style={{ flex: 1 }}>
+              <View style={s.itemName}>
                 <TextField label="Name" value={r.name} onChangeText={(t) => updateString(i, { name: t })} />
               </View>
-              <Pressable onPress={() => { setSaved(false); setStringRows((rows) => rows.filter((_, j) => j !== i)); }}>
-                <Text style={s.remove}>✕</Text>
+              <Pressable
+                style={s.remove}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${r.name || "component"}`}
+                onPress={() =>
+                  commit(
+                    stringRows.filter((_, j) => j !== i),
+                    holeRows,
+                  )
+                }
+              >
+                <Text style={s.removeText}>×</Text>
               </Pressable>
             </View>
             <Row>
@@ -134,19 +203,22 @@ export default function WellConfigScreen() {
             </Row>
           </View>
         ))}
-        <Text style={s.catalogLabel}>Quick add:</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+        <FieldLabel>Quick add:</FieldLabel>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chips}>
           {STRING_CATALOG.map((c) => (
             <Pressable
               key={c.name}
               style={s.chip}
-              onPress={() => {
-                setSaved(false);
-                setStringRows((rows) => [
-                  ...rows,
-                  { name: c.name, od: String(c.odIn), id: String(c.idIn), ppf: String(c.weightPpf), len: "0" },
-                ]);
-              }}
+              accessibilityRole="button"
+              onPress={() =>
+                commit(
+                  [
+                    ...stringRows,
+                    { name: c.name, od: String(c.odIn), id: String(c.idIn), ppf: String(c.weightPpf), len: "0" },
+                  ],
+                  holeRows,
+                )
+              }
             >
               <Text style={s.chipText}>{c.name}</Text>
             </Pressable>
@@ -155,10 +227,9 @@ export default function WellConfigScreen() {
         <Btn
           kind="ghost"
           title="+ Add custom component"
-          onPress={() => {
-            setSaved(false);
-            setStringRows((rows) => [...rows, { name: "", od: "", id: "", ppf: "", len: "" }]);
-          }}
+          onPress={() =>
+            commit([...stringRows, { name: "", od: "", id: "", ppf: "", len: "" }], holeRows)
+          }
         />
       </Section>
 
@@ -166,11 +237,21 @@ export default function WellConfigScreen() {
         {holeRows.map((r, i) => (
           <View key={i} style={s.itemCard}>
             <View style={s.itemHead}>
-              <View style={{ flex: 1 }}>
+              <View style={s.itemName}>
                 <TextField label="Name" value={r.name} onChangeText={(t) => updateHole(i, { name: t })} />
               </View>
-              <Pressable onPress={() => { setSaved(false); setHoleRows((rows) => rows.filter((_, j) => j !== i)); }}>
-                <Text style={s.remove}>✕</Text>
+              <Pressable
+                style={s.remove}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${r.name || "section"}`}
+                onPress={() =>
+                  commit(
+                    stringRows,
+                    holeRows.filter((_, j) => j !== i),
+                  )
+                }
+              >
+                <Text style={s.removeText}>×</Text>
               </Pressable>
             </View>
             <Row>
@@ -187,19 +268,19 @@ export default function WellConfigScreen() {
             />
           </View>
         ))}
-        <Text style={s.catalogLabel}>Quick add:</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+        <FieldLabel>Quick add:</FieldLabel>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chips}>
           {HOLE_CATALOG.map((c) => (
             <Pressable
               key={c.name}
               style={s.chip}
-              onPress={() => {
-                setSaved(false);
-                setHoleRows((rows) => [
-                  ...rows,
+              accessibilityRole="button"
+              onPress={() =>
+                commit(stringRows, [
+                  ...holeRows,
                   { name: c.name, id: String(c.idIn), bottom: "0", cased: c.cased },
-                ]);
-              }}
+                ])
+              }
             >
               <Text style={s.chipText}>{c.name}</Text>
             </Pressable>
@@ -208,75 +289,57 @@ export default function WellConfigScreen() {
         <Btn
           kind="ghost"
           title="+ Add custom section"
-          onPress={() => {
-            setSaved(false);
-            setHoleRows((rows) => [...rows, { name: "", id: "", bottom: "", cased: false }]);
-          }}
+          onPress={() => commit(stringRows, [...holeRows, { name: "", id: "", bottom: "", cased: false }])}
         />
       </Section>
 
-      {"error" in parsed ? <ErrorBox message={parsed.error!} /> : null}
+      {"error" in parsed ? (
+        <ErrorBox message={`Not saved. ${parsed.error}`} />
+      ) : (
+        <Note text="Saved. Kill sheet and hydraulics use this well." />
+      )}
 
       {summary && (
-        <Results title="Computed volumes">
-          <ResultRow label="Bit depth (MD)" value={fmt(summary.bitMd, 0)} unit="ft" />
-          <ResultRow label="String internal volume" value={fmt(summary.capacity, 1)} unit="bbl" strong />
-          <ResultRow label="String displacement (steel)" value={fmt(summary.displacement, 1)} unit="bbl" />
-          <ResultRow label="String weight in air" value={fmt(summary.airWeight / 1000, 1)} unit="klbs" />
-          <ResultRow label="Annulus — open hole" value={fmt(summary.split.openHoleBbl, 1)} unit="bbl" strong />
-          <ResultRow label="Annulus — cased hole" value={fmt(summary.split.casedBbl, 1)} unit="bbl" strong />
-          {summary.split.noPipeBbl > 0.01 ? (
-            <ResultRow label="Rathole / no-pipe volume" value={fmt(summary.split.noPipeBbl, 1)} unit="bbl" />
-          ) : null}
-        </Results>
+        <>
+          <KeyStats
+            items={[
+              { label: "Bit depth", value: fmt(summary.bitMd, 0), unit: "ft" },
+              { label: "String volume", value: fmt(summary.capacity, 1), unit: "bbl" },
+              {
+                label: "Annulus volume",
+                value: fmt(summary.split.openHoleBbl + summary.split.casedBbl, 1),
+                unit: "bbl",
+              },
+            ]}
+          />
+          <Results title="Computed volumes">
+            <ResultRow label="String displacement (steel)" value={fmt(summary.displacement, 1)} unit="bbl" />
+            <ResultRow label="String weight in air" value={fmt(summary.airWeight / 1000, 1)} unit="klbs" />
+            <ResultRow label="Annulus — open hole" value={fmt(summary.split.openHoleBbl, 1)} unit="bbl" />
+            <ResultRow label="Annulus — cased hole" value={fmt(summary.split.casedBbl, 1)} unit="bbl" />
+            {summary.split.noPipeBbl > 0.01 ? (
+              <ResultRow label="Rathole / no-pipe volume" value={fmt(summary.split.noPipeBbl, 1)} unit="bbl" />
+            ) : null}
+          </Results>
+        </>
       )}
 
       <Btn
-        title={saved ? "✓ Saved" : "Save well configuration"}
-        onPress={() => {
-          if (!("error" in parsed)) {
-            setWell({ string: parsed.string!, holes: parsed.holes! });
-            setSaved(true);
-          }
-        }}
-      />
-      <View style={{ height: 8 }} />
-      <Btn
         kind="danger"
         title="Reset to example well"
-        onPress={() => {
-          reset();
-          setStringRows(
-            well.string.map((c) => ({
-              name: c.name, od: String(c.odIn), id: String(c.idIn), ppf: String(c.weightPpf), len: String(c.lengthFt),
-            })),
-          );
-        }}
+        onPress={() =>
+          confirmAction(
+            "Reset well?",
+            "Drill string and hole sections go back to the example well.",
+            "Reset",
+            () => {
+              reset();
+              setStringRows(toStringRows(DEFAULT_WELL.string));
+              setHoleRows(toHoleRows(DEFAULT_WELL.holes));
+            },
+          )
+        }
       />
     </Screen>
   );
 }
-
-const s = StyleSheet.create({
-  itemCard: {
-    backgroundColor: C.inputBg,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: C.border,
-    padding: 10,
-    marginBottom: 10,
-  },
-  itemHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  remove: { color: C.danger, fontSize: 18, padding: 8 },
-  catalogLabel: { color: C.sub, fontSize: 12, marginBottom: 6 },
-  chip: {
-    backgroundColor: C.card,
-    borderColor: C.border,
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    marginRight: 8,
-  },
-  chipText: { color: C.accent, fontSize: 12, fontWeight: "600" },
-});

@@ -13,23 +13,9 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { F, PALETTES, RADIUS, T, themed, useTheme } from "@/theme";
+import { F, RADIUS, T, themed, useTheme } from "@/theme";
 
 export { fmt, num } from "@/lib/format";
-
-/** @deprecated Static night palette kept only until every screen is on `useTheme`. */
-export const C = {
-  bg: PALETTES.night.bg,
-  card: PALETTES.night.surface,
-  border: PALETTES.night.line,
-  inputBg: PALETTES.night.well,
-  text: PALETTES.night.text,
-  sub: PALETTES.night.sub,
-  accent: PALETTES.night.accent,
-  blue: PALETTES.night.action,
-  danger: PALETTES.night.danger,
-  ok: "#34D399",
-};
 
 const useStyles = themed((c) =>
   StyleSheet.create({
