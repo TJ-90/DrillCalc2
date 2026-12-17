@@ -8,7 +8,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { type EnumKeys, type FormRules, type Saved, mergeDisk, parseSaved, restoreValues, splitValues, staleStamp } from "@/lib/formstore";
+import {
+  type EnumKeys,
+  type FormRules,
+  type Saved,
+  mergeDisk,
+  parseSaved,
+  restoreValues,
+  splitValues,
+  staleStamp,
+} from "@/lib/formstore";
 
 const KEY = "drillcalc.forms.v1";
 const DEBOUNCE_MS = 300;
@@ -38,7 +47,10 @@ async function flush() {
   if (!diskRead) {
     try {
       // Unparseable text holds nothing to recover; replacing it is fine.
-      adopt(parseSaved(await AsyncStorage.getItem(KEY)) ?? {});
+      const disk = parseSaved(await AsyncStorage.getItem(KEY)) ?? {};
+      // Another flush may have adopted while this one waited; adopting twice
+      // would bring back a form reset in between.
+      if (!diskRead) adopt(disk);
     } catch {
       // Never overwrite a blob we could not read. The next edit tries again.
       return;
