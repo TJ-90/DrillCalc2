@@ -19,7 +19,9 @@ import {
   staleStamp,
 } from "@/lib/formstore";
 
-const KEY = "drillcalc.forms.v1";
+const KEY = "drillcalc.forms.v2";
+// v1 was written only by pre-release builds and may hold shut-in readings; delete it, never migrate it.
+const LEGACY_KEY = "drillcalc.forms.v1";
 const DEBOUNCE_MS = 300;
 const RECHECK_MS = 60 * 1000;
 
@@ -71,6 +73,7 @@ AppState.addEventListener("change", (state) => {
 
 /** Read saved forms. Call once at startup, before any screen mounts. */
 export async function loadForms(): Promise<void> {
+  AsyncStorage.removeItem(LEGACY_KEY).catch(() => {});
   try {
     adopt(parseSaved(await AsyncStorage.getItem(KEY)) ?? {});
   } catch {
