@@ -53,6 +53,8 @@ const DEFAULTS = {
   mCased: "",
 };
 const RULES: FormRules<typeof DEFAULTS> = {
+  // Shut-in readings are retaken for every kick; a stale one would size the kill wrongly.
+  volatile: ["sidpp", "sicp", "pitGain", "scr"],
   allowed: {
     mode: MODE_OPTIONS.map((o) => o.value),
     volSource: VOL_SOURCE_OPTIONS.map((o) => o.value),
@@ -136,6 +138,7 @@ export default function KillSheetScreen() {
       {directional && (
         <Note text="Directional well: pressures use TVD, volumes/strokes use MD lengths. Enter both." />
       )}
+      <Note text="SIDPP, SICP, pit gain and SCR pressure are not saved when the app closes. Enter them for each kick." />
 
       <Section title="Well & shut-in data">
         <Row>

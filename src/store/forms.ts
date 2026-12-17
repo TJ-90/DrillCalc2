@@ -8,13 +8,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { type EnumKeys, type FormRules, type Saved, parseSaved, restoreValues, staleStamp } from "@/lib/formstore";
+import { type EnumKeys, type FormRules, type Saved, parseSaved, restoreValues, splitValues, staleStamp } from "@/lib/formstore";
 
 const KEY = "drillcalc.forms.v1";
 const DEBOUNCE_MS = 300;
 const RECHECK_MS = 60 * 1000;
 
 let saved: Saved = {};
+// Volatile fields (see FormRules). Memory only: never serialized, gone when the app closes.
+const sessionValues: Record<string, Record<string, string>> = {};
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 function flush() {
@@ -55,8 +57,9 @@ export function useForm<T extends Record<string, string>>(
   restoredAt: number | undefined;
   keep: () => void;
 } {
+  const formRules = rules ?? ({ allowed: {} } as FormRules<T>);
   const [v, setV] = useState<T>(() =>
-    restoreValues(defaults, saved[id]?.values, undefined, rules ?? ({ allowed: {} } as FormRules<T>)),
+    restoreValues(defaults, saved[id]?.values, sessionValues[id], formRules),
   );
   const [restoredAt, setRestoredAt] = useState(() => staleStamp(saved[id], Date.now()));
   // Handlers read the latest values here so two edits in one tick both land.
@@ -79,7 +82,9 @@ export function useForm<T extends Record<string, string>>(
     latest.current = next;
     setV(next);
     // An edit does not verify the untouched fields, so it keeps the old check time.
-    saved[id] = { values: next, checkedAt: saved[id]?.checkedAt ?? Date.now() };
+    const { persisted, session } = splitValues(next, formRules);
+    saved[id] = { values: persisted, checkedAt: saved[id]?.checkedAt ?? Date.now() };
+    sessionValues[id] = session;
     schedule();
   };
 
@@ -100,6 +105,7 @@ export function useForm<T extends Record<string, string>>(
       latest.current = defaults;
       setV(defaults);
       delete saved[id];
+      delete sessionValues[id];
       schedule();
       setRestoredAt(undefined);
     },
