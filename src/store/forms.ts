@@ -8,7 +8,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { type Saved, parseSaved, staleStamp } from "@/lib/formstore";
+import { type EnumKeys, type FormRules, type Saved, parseSaved, restoreValues, staleStamp } from "@/lib/formstore";
 
 const KEY = "drillcalc.forms.v1";
 const DEBOUNCE_MS = 300;
@@ -41,20 +41,11 @@ export async function loadForms(): Promise<void> {
   } catch {}
 }
 
-function initial<T extends Record<string, string>>(id: string, defaults: T): T {
-  const stored = saved[id]?.values;
-  if (!stored) return defaults;
-  const out: Record<string, string> = { ...defaults };
-  for (const key of Object.keys(defaults)) {
-    const value = stored[key];
-    if (typeof value === "string") out[key] = value;
-  }
-  return out as T;
-}
-
 export function useForm<T extends Record<string, string>>(
   id: string,
   defaults: T,
+  // A union-typed field must list its legal values, so a bad saved one cannot reach the screen.
+  ...[rules]: [EnumKeys<T>] extends [never] ? [rules?: FormRules<T>] : [rules: FormRules<T>]
 ): {
   v: T;
   set: <K extends keyof T>(key: K) => (value: T[K]) => void;
@@ -64,7 +55,9 @@ export function useForm<T extends Record<string, string>>(
   restoredAt: number | undefined;
   keep: () => void;
 } {
-  const [v, setV] = useState<T>(() => initial(id, defaults));
+  const [v, setV] = useState<T>(() =>
+    restoreValues(defaults, saved[id]?.values, undefined, rules ?? ({ allowed: {} } as FormRules<T>)),
+  );
   const [restoredAt, setRestoredAt] = useState(() => staleStamp(saved[id], Date.now()));
   // Handlers read the latest values here so two edits in one tick both land.
   const latest = useRef(v);

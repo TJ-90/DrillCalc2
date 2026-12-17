@@ -15,10 +15,17 @@ import {
   num,
 } from "@/components/ui";
 import { computeJarring } from "@/lib/jarring";
+import type { FormRules } from "@/lib/formstore";
 import { useForm } from "@/store/forms";
 
+type WeightMode = "air" | "buoyed";
+const WEIGHT_MODE_OPTIONS: { label: string; value: WeightMode }[] = [
+  { label: "Air weight (apply buoyancy)", value: "air" },
+  { label: "Buoyed weight (direct)", value: "buoyed" },
+];
+
 const DEFAULTS = {
-  weightMode: "air" as "air" | "buoyed",
+  weightMode: "air" as WeightMode,
   mud: "10",
   weight: "",
   drag: "0",
@@ -29,9 +36,12 @@ const DEFAULTS = {
   pofArea: "",
   diffP: "",
 };
+const RULES: FormRules<typeof DEFAULTS> = {
+  allowed: { weightMode: WEIGHT_MODE_OPTIONS.map((o) => o.value) },
+};
 
 export default function JarringScreen() {
-  const form = useForm("jarring", DEFAULTS);
+  const form = useForm("jarring", DEFAULTS, RULES);
   const { v, set } = form;
 
   const result = useMemo(() => {
@@ -62,10 +72,7 @@ export default function JarringScreen() {
 
       <Section title="String above the jar">
         <SegButtons
-          options={[
-            { label: "Air weight (apply buoyancy)", value: "air" },
-            { label: "Buoyed weight (direct)", value: "buoyed" },
-          ]}
+          options={WEIGHT_MODE_OPTIONS}
           value={v.weightMode}
           onChange={set("weightMode")}
         />

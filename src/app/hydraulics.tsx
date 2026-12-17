@@ -18,8 +18,18 @@ import {
   num,
 } from "@/components/ui";
 import { computeHydraulics } from "@/lib/hydraulics";
+import type { FormRules } from "@/lib/formstore";
 import { useForm } from "@/store/forms";
 import { useWell } from "@/store/well";
+
+type SurfCase = "none" | "1" | "2" | "3" | "4";
+const SURF_CASE_OPTIONS: { label: string; value: SurfCase }[] = [
+  { label: "None", value: "none" },
+  { label: "1", value: "1" },
+  { label: "2", value: "2" },
+  { label: "3", value: "3" },
+  { label: "4", value: "4" },
+];
 
 const DEFAULTS = {
   mud: "10",
@@ -27,8 +37,11 @@ const DEFAULTS = {
   yp: "15",
   gpm: "350",
   nozzles: "12, 12, 12",
-  surfCase: "3" as "none" | "1" | "2" | "3" | "4",
+  surfCase: "3" as SurfCase,
   tvd: "",
+};
+const RULES: FormRules<typeof DEFAULTS> = {
+  allowed: { surfCase: SURF_CASE_OPTIONS.map((o) => o.value) },
 };
 
 function parseList(s: string): number[] | undefined {
@@ -40,7 +53,7 @@ function parseList(s: string): number[] | undefined {
 
 export default function HydraulicsScreen() {
   const { well } = useWell();
-  const form = useForm("hydraulics", DEFAULTS);
+  const form = useForm("hydraulics", DEFAULTS, RULES);
   const { v, set } = form;
 
   const result = useMemo(() => {
@@ -83,13 +96,7 @@ export default function HydraulicsScreen() {
         <TextField label="Bit nozzles (32nds)" value={v.nozzles} onChangeText={set("nozzles")} placeholder="12, 12, 12" />
         <FieldLabel>Surface equipment case</FieldLabel>
         <SegButtons
-          options={[
-            { label: "None", value: "none" },
-            { label: "1", value: "1" },
-            { label: "2", value: "2" },
-            { label: "3", value: "3" },
-            { label: "4", value: "4" },
-          ]}
+          options={SURF_CASE_OPTIONS}
           value={v.surfCase}
           onChange={set("surfCase")}
         />

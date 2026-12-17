@@ -18,12 +18,24 @@ import {
 } from "@/components/ui";
 import { computeKillSheet } from "@/lib/killsheet";
 import { annulusSegments, annulusVolumeSplit, stringBottomMd, stringCapacityBbl } from "@/lib/well";
+import type { FormRules } from "@/lib/formstore";
 import { useForm } from "@/store/forms";
 import { useWell } from "@/store/well";
 
+type Mode = "vertical" | "directional";
+type VolSource = "config" | "manual";
+const MODE_OPTIONS: { label: string; value: Mode }[] = [
+  { label: "Vertical well", value: "vertical" },
+  { label: "Directional well", value: "directional" },
+];
+const VOL_SOURCE_OPTIONS: { label: string; value: VolSource }[] = [
+  { label: "From well config", value: "config" },
+  { label: "Manual", value: "manual" },
+];
+
 const DEFAULTS = {
-  mode: "vertical" as "vertical" | "directional",
-  volSource: "config" as "config" | "manual",
+  mode: "vertical" as Mode,
+  volSource: "config" as VolSource,
   tvd: "10000",
   md: "",
   shoeTvd: "5000",
@@ -40,10 +52,16 @@ const DEFAULTS = {
   mOh: "",
   mCased: "",
 };
+const RULES: FormRules<typeof DEFAULTS> = {
+  allowed: {
+    mode: MODE_OPTIONS.map((o) => o.value),
+    volSource: VOL_SOURCE_OPTIONS.map((o) => o.value),
+  },
+};
 
 export default function KillSheetScreen() {
   const { well } = useWell();
-  const form = useForm("killsheet", DEFAULTS);
+  const form = useForm("killsheet", DEFAULTS, RULES);
   const { v, set } = form;
 
   const cfg = useMemo(() => {
@@ -110,10 +128,7 @@ export default function KillSheetScreen() {
   return (
     <Screen form={form}>
       <SegButtons
-        options={[
-          { label: "Vertical well", value: "vertical" },
-          { label: "Directional well", value: "directional" },
-        ]}
+        options={MODE_OPTIONS}
         value={v.mode}
         onChange={set("mode")}
       />
@@ -152,10 +167,7 @@ export default function KillSheetScreen() {
 
       <Section title="Volumes">
         <SegButtons
-          options={[
-            { label: "From well config", value: "config" },
-            { label: "Manual", value: "manual" },
-          ]}
+          options={VOL_SOURCE_OPTIONS}
           value={v.volSource}
           onChange={set("volSource")}
         />

@@ -39,6 +39,7 @@ import {
   weightUpConstantVolume,
   weightUpVolumeIncrease,
 } from "@/lib/mudcalc";
+import type { FormRules } from "@/lib/formstore";
 import { useForm } from "@/store/forms";
 import { T, themed } from "@/theme";
 
@@ -62,11 +63,27 @@ const EMPTY = {
 };
 type FieldKey = keyof typeof EMPTY;
 
+const DENSITY_UNIT_OPTIONS: { label: string; value: DensityUnit }[] = [
+  { label: "PPG", value: "ppg" },
+  { label: "SG", value: "sg" },
+  { label: "PSI/1000 ft", value: "psi1000" },
+];
+const VOLUME_UNIT_OPTIONS: { label: string; value: VolumeUnit }[] = [
+  { label: "bbls", value: "bbls" },
+  { label: "m³", value: "m3" },
+];
+
 const DEFAULTS = {
   densityUnit: "ppg" as DensityUnit,
   volumeUnit: "bbls" as VolumeUnit,
   fn: "0",
   ...EMPTY,
+};
+const RULES: FormRules<typeof DEFAULTS> = {
+  allowed: {
+    densityUnit: DENSITY_UNIT_OPTIONS.map((o) => o.value),
+    volumeUnit: VOLUME_UNIT_OPTIONS.map((o) => o.value),
+  },
 };
 
 type FieldUnit = "density" | "volume" | "percent" | "sg" | "mt";
@@ -173,7 +190,7 @@ interface OutLine {
 }
 
 export default function MudEngineeringScreen() {
-  const form = useForm("mud", DEFAULTS);
+  const form = useForm("mud", DEFAULTS, RULES);
   const { v, set } = form;
   const [pickerOpen, setPickerOpen] = useState(false);
   const st = useStyles();
@@ -338,20 +355,13 @@ export default function MudEngineeringScreen() {
       <Section title="Select Units">
         <FieldLabel>Density</FieldLabel>
         <SegButtons
-          options={[
-            { label: "PPG", value: "ppg" },
-            { label: "SG", value: "sg" },
-            { label: "PSI/1000 ft", value: "psi1000" },
-          ]}
+          options={DENSITY_UNIT_OPTIONS}
           value={densityUnit}
           onChange={set("densityUnit")}
         />
         <FieldLabel>Volume</FieldLabel>
         <SegButtons
-          options={[
-            { label: "bbls", value: "bbls" },
-            { label: "m³", value: "m3" },
-          ]}
+          options={VOLUME_UNIT_OPTIONS}
           value={volumeUnit}
           onChange={set("volumeUnit")}
         />

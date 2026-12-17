@@ -16,7 +16,15 @@ import {
   num,
 } from "@/components/ui";
 import { PlugCase, computeBalancedPlug } from "@/lib/cementplug";
+import type { FormRules } from "@/lib/formstore";
 import { useForm } from "@/store/forms";
+
+const PLUG_CASE_OPTIONS: { label: string; value: PlugCase }[] = [
+  { label: "Open hole", value: "open-hole" },
+  { label: "Cased", value: "cased-hole" },
+  { label: "Across shoe", value: "across-shoe" },
+  { label: "Liner overlap", value: "liner-overlap" },
+];
 
 const DEFAULTS = {
   plugCase: "open-hole" as PlugCase,
@@ -36,6 +44,9 @@ const DEFAULTS = {
   spacer: "10",
   pumpOut: "",
 };
+const RULES: FormRules<typeof DEFAULTS> = {
+  allowed: { plugCase: PLUG_CASE_OPTIONS.map((o) => o.value) },
+};
 
 const CASE_LABELS: Record<PlugCase, { lower: string; upper?: string; crossover?: string }> = {
   "open-hole": { lower: "Open hole diameter" },
@@ -45,7 +56,7 @@ const CASE_LABELS: Record<PlugCase, { lower: string; upper?: string; crossover?:
 };
 
 export default function BalancedPlugScreen() {
-  const form = useForm("balanced-plug", DEFAULTS);
+  const form = useForm("balanced-plug", DEFAULTS, RULES);
   const { v, set } = form;
 
   const labels = CASE_LABELS[v.plugCase];
@@ -92,12 +103,7 @@ export default function BalancedPlugScreen() {
   return (
     <Screen form={form}>
       <SegButtons
-        options={[
-          { label: "Open hole", value: "open-hole" },
-          { label: "Cased", value: "cased-hole" },
-          { label: "Across shoe", value: "across-shoe" },
-          { label: "Liner overlap", value: "liner-overlap" },
-        ]}
+        options={PLUG_CASE_OPTIONS}
         value={v.plugCase}
         onChange={set("plugCase")}
       />
