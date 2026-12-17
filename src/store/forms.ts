@@ -93,6 +93,7 @@ export function useForm<T extends Record<string, string>>(
   reset: () => void;
   /** When the shown values were last checked, while that is stale and the user has neither kept nor reset them. */
   restoredAt: number | undefined;
+  /** The shown values are current: save them as checked now. */
   keep: () => void;
 } {
   const formRules = rules ?? ({ allowed: {} } as FormRules<T>);
@@ -127,11 +128,12 @@ export function useForm<T extends Record<string, string>>(
   };
 
   const keep = () => {
-    const entry = saved[id];
-    if (entry) {
-      entry.checkedAt = Date.now();
-      schedule();
-    }
+    // Write what the screen shows, not whatever memory holds: a late disk read
+    // may have put values there the user never saw.
+    const { persisted, session } = splitValues(latest.current, formRules);
+    saved[id] = { values: persisted, checkedAt: Date.now() };
+    sessionValues[id] = session;
+    schedule();
     setRestoredAt(undefined);
   };
 
