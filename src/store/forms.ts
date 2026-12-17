@@ -8,7 +8,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { type EnumKeys, type FormRules, type Saved, parseSaved, restoreValues, splitValues, staleStamp } from "@/lib/formstore";
+import { type EnumKeys, type FormRules, type Saved, mergeDisk, parseSaved, restoreValues, splitValues, staleStamp } from "@/lib/formstore";
 
 const KEY = "drillcalc.forms.v1";
 const DEBOUNCE_MS = 300;
@@ -19,9 +19,31 @@ let saved: Saved = {};
 const sessionValues: Record<string, Record<string, string>> = {};
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-function flush() {
+// False until storage has been read once. Writing before that would replace
+// every other screen's saved inputs with whatever this session happens to hold.
+let diskRead = false;
+// Ids reset while diskRead is false, so the late read does not bring them back.
+const removed = new Set<string>();
+
+/** Fold a successful read of storage into memory. Memory wins on conflict. */
+function adopt(disk: Saved) {
+  saved = mergeDisk(saved, disk, removed);
+  removed.clear();
+  diskRead = true;
+}
+
+async function flush() {
   if (timer !== undefined) clearTimeout(timer);
   timer = undefined;
+  if (!diskRead) {
+    try {
+      // Unparseable text holds nothing to recover; replacing it is fine.
+      adopt(parseSaved(await AsyncStorage.getItem(KEY)) ?? {});
+    } catch {
+      // Never overwrite a blob we could not read. The next edit tries again.
+      return;
+    }
+  }
   AsyncStorage.setItem(KEY, JSON.stringify(saved)).catch(() => {});
 }
 
@@ -32,15 +54,16 @@ function schedule() {
 
 // A kill before the debounce fires would lose the last edits.
 AppState.addEventListener("change", (state) => {
-  if (state !== "active" && timer !== undefined) flush();
+  if (state !== "active" && timer !== undefined) void flush();
 });
 
 /** Read saved forms. Call once at startup, before any screen mounts. */
 export async function loadForms(): Promise<void> {
   try {
-    const parsed = parseSaved(await AsyncStorage.getItem(KEY));
-    if (parsed) saved = parsed;
-  } catch {}
+    adopt(parseSaved(await AsyncStorage.getItem(KEY)) ?? {});
+  } catch {
+    // diskRead stays false; the first flush reads again before writing.
+  }
 }
 
 export function useForm<T extends Record<string, string>>(
@@ -106,6 +129,7 @@ export function useForm<T extends Record<string, string>>(
       setV(defaults);
       delete saved[id];
       delete sessionValues[id];
+      if (!diskRead) removed.add(id);
       schedule();
       setRestoredAt(undefined);
     },
