@@ -1,5 +1,5 @@
-import { Href, useRouter } from "expo-router";
-import { Fragment, useMemo } from "react";
+import { Href, useFocusEffect, useRouter } from "expo-router";
+import { Fragment, useCallback, useMemo, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SegButtons, fmt } from "@/components/ui";
@@ -136,9 +136,28 @@ function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-function ActiveWell() {
-  const s = useStyles();
+/**
+ * Opens a screen at most once per visit to home. A second tap lands before
+ * the pushed screen takes focus and would stack the same calculator twice,
+ * each copy holding its own inputs.
+ */
+function useOpenOnce() {
   const router = useRouter();
+  const opening = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      opening.current = false;
+    }, []),
+  );
+  return (href: Href) => {
+    if (opening.current) return;
+    opening.current = true;
+    router.push(href);
+  };
+}
+
+function ActiveWell({ onOpen }: { onOpen: () => void }) {
+  const s = useStyles();
   const { well } = useWell();
   const facts = useMemo(() => {
     const split = annulusVolumeSplit(annulusSegments(well.string, well.holes));
@@ -153,7 +172,7 @@ function ActiveWell() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Active well, edit"
-      onPress={() => router.push("/well-config")}
+      onPress={onOpen}
       style={({ pressed }) => [s.card, pressed && s.rowPressed]}
     >
       <View style={s.wellBody}>
@@ -189,13 +208,13 @@ function ActiveWell() {
 export default function Home() {
   const s = useStyles();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const open = useOpenOnce();
   const { mode, setMode } = useTheme();
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       <View style={s.column}>
         <Text style={s.tagline}>API field units: ft, in, ppg, psi, bbl, gpm</Text>
-        <ActiveWell />
+        <ActiveWell onOpen={() => open("/well-config")} />
         {GROUPS.map((g) => (
           <Fragment key={g.title}>
             <Text style={s.groupTitle}>{g.title}</Text>
@@ -204,7 +223,7 @@ export default function Home() {
                 <Pressable
                   key={it.title}
                   accessibilityRole="button"
-                  onPress={() => router.push(it.href)}
+                  onPress={() => open(it.href)}
                   style={({ pressed }) => [s.row, i > 0 && s.rowDivider, pressed && s.rowPressed]}
                 >
                   <View style={s.rowText}>
