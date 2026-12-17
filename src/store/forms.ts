@@ -8,20 +8,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
+import { type Saved, parseSaved, staleStamp } from "@/lib/formstore";
 
 const KEY = "drillcalc.forms.v1";
 const DEBOUNCE_MS = 300;
 const RECHECK_MS = 60 * 1000;
-// Pump rates and shut-in readings are retaken every tour; six hours is well inside one.
-// Measured from the last check of the whole form, not from the last edit.
-const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
-
-interface Entry {
-  values: Record<string, string>;
-  /** Epoch ms when the whole form was last confirmed current: created, or kept. */
-  checkedAt: number;
-}
-type Saved = Record<string, Entry>;
 
 let saved: Saved = {};
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -45,39 +36,9 @@ AppState.addEventListener("change", (state) => {
 /** Read saved forms. Call once at startup, before any screen mounts. */
 export async function loadForms(): Promise<void> {
   try {
-    const raw = await AsyncStorage.getItem(KEY);
-    if (!raw) return;
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      for (const [id, entry] of Object.entries(parsed as Record<string, unknown>)) {
-        if (!isEntry(entry)) continue;
-        saved[id] = entry;
-      }
-    }
+    const parsed = parseSaved(await AsyncStorage.getItem(KEY));
+    if (parsed) saved = parsed;
   } catch {}
-}
-
-function isEntry(x: unknown): x is Entry {
-  if (!x || typeof x !== "object") return false;
-  const e = x as Partial<Entry>;
-  return (
-    typeof e.checkedAt === "number" &&
-    Number.isFinite(e.checkedAt) &&
-    !!e.values &&
-    typeof e.values === "object" &&
-    !Array.isArray(e.values)
-  );
-}
-
-/**
- * When the saved values were last checked, if that was long enough ago to doubt them.
- * A negative age means the device clock moved back, so the age cannot be trusted.
- */
-function staleStamp(id: string): number | undefined {
-  const entry = saved[id];
-  if (!entry) return undefined;
-  const age = Date.now() - entry.checkedAt;
-  return age > STALE_AFTER_MS || age < 0 ? entry.checkedAt : undefined;
 }
 
 function initial<T extends Record<string, string>>(id: string, defaults: T): T {
@@ -104,7 +65,7 @@ export function useForm<T extends Record<string, string>>(
   keep: () => void;
 } {
   const [v, setV] = useState<T>(() => initial(id, defaults));
-  const [restoredAt, setRestoredAt] = useState(() => staleStamp(id));
+  const [restoredAt, setRestoredAt] = useState(() => staleStamp(saved[id], Date.now()));
   // Handlers read the latest values here so two edits in one tick both land.
   const latest = useRef(v);
 
@@ -112,9 +73,9 @@ export function useForm<T extends Record<string, string>>(
   // awake in the foreground (no AppState event), so re-check on both.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") setRestoredAt(staleStamp(id));
+      if (state === "active") setRestoredAt(staleStamp(saved[id], Date.now()));
     });
-    const tick = setInterval(() => setRestoredAt(staleStamp(id)), RECHECK_MS);
+    const tick = setInterval(() => setRestoredAt(staleStamp(saved[id], Date.now())), RECHECK_MS);
     return () => {
       sub.remove();
       clearInterval(tick);
